@@ -26,6 +26,7 @@
 #include "TravelNode.h"
 #include "VMapFactory.h"
 #include "VMapMgr2.h"
+#include <algorithm>
 #include <iomanip>
 #include <numeric>
 
@@ -4579,102 +4580,118 @@ std::vector<WorldLocation> TravelMgr::GetCityLocations(Player* bot)
     return fallbackLocations;
 }
 
+// The virtual map separates the Blood Elf and Draenei zones from Outland.
+static bool IsSameLandmass(uint32 mapId, uint32 zoneId, uint32 otherMapId, uint32 otherZoneId)
+{
+    return mapId == otherMapId &&
+           GetVirtualMapForMapAndZone(mapId, zoneId) == GetVirtualMapForMapAndZone(otherMapId, otherZoneId);
+}
+
+bool TravelMgr::IsCitySafeForBot(Player* bot, uint32 zoneId) const
+{
+    uint8 const level = bot->GetLevel();
+    if (Capital const* capital = FindCapitalByZone(zoneId))
+    {
+        if (capital->team != TEAM_NEUTRAL)
+            return capital->team == bot->GetTeamId();
+
+        auto const bankerItr = bankerLocsPerLevelCache.find(level);
+        return bankerItr != bankerLocsPerLevelCache.end() &&
+               std::any_of(bankerItr->second.begin(), bankerItr->second.end(), [capital](NpcLocation const& banker)
+               {
+                   return FindCapitalByBanker(banker.entry) == capital;
+               });
+    }
+
+    auto const bracketItr = zone2LevelBracket.find(zoneId);
+    return bracketItr == zone2LevelBracket.end() || level >= bracketItr->second.low;
+}
+
 bool TravelMgr::SelectCityDestination(Player* bot, WorldPosition& outPos, uint32& outZone)
 {
-    uint32 level = bot->GetLevel();
-    // .find() (not operator[]) so this shared startup-built cache is never mutated
-    // from a map thread.
-    auto bankerIt = bankerLocsPerLevelCache.find(level);
-    if (bankerIt == bankerLocsPerLevelCache.end() || bankerIt->second.empty())
-        return false;
-    auto const& bankers = bankerIt->second;
-
-    // Mirror GetCityLocations' weighted-capital selection, but keep the chosen
-    // city's zone id so the RPG sequencer can resolve services without an area
-    // lookup (which would create/load the destination map on a map thread).
-    if (sPlayerbotAIConfig.EnableWeightTeleToCityBankers)
+    struct CityOption
     {
-        TeamId botTeamId = bot->GetTeamId();
-        std::vector<uint32> weightedCities;
-        for (auto const& banker : bankers)
-        {
-            Capital const* capital = FindCapitalByBanker(banker.entry);
-            if (!capital)
-                continue;
-            if (capital->team != botTeamId && capital->team != TEAM_NEUTRAL)
-                continue;
+        uint32 zoneId;
+        WorldLocation const* loc;
+        uint32 weight;
+    };
 
-            int weight = GetCityWeight(capital->zoneId);
-            for (int i = 0; i < weight; ++i)
-                weightedCities.push_back(capital->zoneId);
+    std::vector<CityOption> localOptions;
+    std::vector<CityOption> remoteOptions;
+    for (Capital const& capital : capitals)
+    {
+        std::vector<WorldLocation const*> bankerLocs;
+        for (uint16 bankerEntry : capital.bankers)
+        {
+            auto const locItr = bankerEntryToLocation.find(bankerEntry);
+            if (locItr != bankerEntryToLocation.end())
+                bankerLocs.push_back(&locItr->second);
         }
 
-        if (!weightedCities.empty())
+        if (bankerLocs.empty() || !IsCitySafeForBot(bot, capital.zoneId))
+            continue;
+
+        uint32 const weight = sPlayerbotAIConfig.EnableWeightTeleToCityBankers
+                                  ? static_cast<uint32>(std::max(0, GetCityWeight(capital.zoneId)))
+                                  : 1;
+        bool const isLocal = IsSameLandmass(bankerLocs.front()->GetMapId(), capital.zoneId, bot->GetMapId(),
+                                            bot->GetZoneId());
+        (isLocal ? localOptions : remoteOptions)
+            .push_back({capital.zoneId, bankerLocs[urand(0, bankerLocs.size() - 1)], weight});
+    }
+
+    std::vector<CityOption> const& options = localOptions.empty() ? remoteOptions : localOptions;
+    if (options.empty())
+        return false;
+
+    uint32 totalWeight = 0;
+    for (CityOption const& option : options)
+        totalWeight += option.weight;
+
+    CityOption const* selected = &options[urand(0, options.size() - 1)];
+    if (totalWeight)
+    {
+        uint32 roll = urand(1, totalWeight);
+        for (CityOption const& option : options)
         {
-            uint32 selectedZone = weightedCities[urand(0, weightedCities.size() - 1)];
-            Capital const* selectedCapital = FindCapitalByZone(selectedZone);
-            if (selectedCapital && !selectedCapital->bankers.empty())
+            if (roll <= option.weight)
             {
-                uint32 entry = selectedCapital->bankers[urand(0, selectedCapital->bankers.size() - 1)];
-                auto locIt = bankerEntryToLocation.find(entry);
-                if (locIt != bankerEntryToLocation.end())
-                {
-                    WorldLocation const& loc = locIt->second;
-                    outPos = WorldPosition(loc.GetMapId(), loc.GetPositionX(), loc.GetPositionY(),
-                                           loc.GetPositionZ(), loc.GetOrientation());
-                    outZone = selectedZone;
-                    return true;
-                }
+                selected = &option;
+                break;
             }
+            roll -= option.weight;
         }
     }
 
-    // Fallback: a random bracket banker whose city is the bot's team (or neutral).
-    // The banker cache is not team-split, so without this filter an Alliance bot
-    // could be routed into a Horde capital where no own-team services exist.
-    TeamId botTeamId = bot->GetTeamId();
-    std::vector<NpcLocation const*> eligible;
-    for (auto const& candidate : bankers)
-    {
-        Capital const* candidateCapital = FindCapitalByBanker(candidate.entry);
-        if (candidateCapital && (candidateCapital->team == botTeamId || candidateCapital->team == TEAM_NEUTRAL))
-            eligible.push_back(&candidate);
-    }
-    if (eligible.empty())
-        return false;
-
-    NpcLocation const& banker = *eligible[urand(0, eligible.size() - 1)];
-    outPos = WorldPosition(banker.loc.GetMapId(), banker.loc.GetPositionX(), banker.loc.GetPositionY(),
-                           banker.loc.GetPositionZ(), banker.loc.GetOrientation());
-    Capital const* capital = FindCapitalByBanker(banker.entry);
-    outZone = capital ? capital->zoneId : 0;
-    return outZone != 0;
+    outPos = WorldPosition(selected->loc->GetMapId(), selected->loc->GetPositionX(), selected->loc->GetPositionY(),
+                           selected->loc->GetPositionZ(), selected->loc->GetOrientation());
+    outZone = selected->zoneId;
+    return true;
 }
 
 bool TravelMgr::SelectAuctioneerByMap(Player* bot, NpcLocation& outAuctioneer)
 {
-    uint16 botMapId = bot->GetMapId();
     auto const& cache = (bot->GetTeamId() == TEAM_HORDE) ? hordeAuctioneerCache : allianceAuctioneerCache;
 
-    auto mapIt = cache.find(botMapId);
-    if (mapIt == cache.end() || mapIt->second.empty())
-        return false;
-
-    // Collect all areas on this map that have auctioneers
-    std::vector<uint32> areaIds;
-    areaIds.reserve(mapIt->second.size());
-    for (auto const& [areaId, npcs] : mapIt->second)
+    std::vector<std::vector<NpcLocation> const*> localZones;
+    std::vector<std::vector<NpcLocation> const*> remoteZones;
+    for (auto const& [mapId, zones] : cache)
     {
-        if (!npcs.empty())
-            areaIds.push_back(areaId);
+        for (auto const& [zoneId, npcs] : zones)
+        {
+            if (npcs.empty() || !IsCitySafeForBot(bot, zoneId))
+                continue;
+
+            bool const isLocal = IsSameLandmass(mapId, zoneId, bot->GetMapId(), bot->GetZoneId());
+            (isLocal ? localZones : remoteZones).push_back(&npcs);
+        }
     }
 
-    if (areaIds.empty())
+    auto const& zoneOptions = localZones.empty() ? remoteZones : localZones;
+    if (zoneOptions.empty())
         return false;
 
-    // Pick a random area, then a random auctioneer in that area
-    uint32 selectedArea = areaIds[urand(0, areaIds.size() - 1)];
-    auto const& auctioneers = mapIt->second.at(selectedArea);
+    auto const& auctioneers = *zoneOptions[urand(0, zoneOptions.size() - 1)];
     outAuctioneer = auctioneers[urand(0, auctioneers.size() - 1)];
     return true;
 }
@@ -4720,23 +4737,29 @@ bool TravelMgr::SelectCityServiceInZone(Player* bot, uint32 zoneId, CityServiceT
     return true;
 }
 
-bool TravelMgr::SelectCityServiceInAnyCapital(Player* bot, CityServiceType service, NpcLocation& out)
+bool TravelMgr::SelectCityServiceInAnyCapital(Player* bot, uint32 cityZone, CityServiceType service, NpcLocation& out)
 {
-    // Collect the bot's own faction capitals that actually offer this service, then
-    // pick one at random. Faction capitals are level-agnostic and always reachable,
-    // so this never sends a low-level bot to a neutral high-level city.
+    AreaTableEntry const* city = sAreaTableStore.LookupEntry(cityZone);
+    if (!city)
+        return false;
+
     TeamId botTeamId = bot->GetTeamId();
-    std::vector<NpcLocation> candidates;
+    std::vector<NpcLocation> localCandidates;
+    std::vector<NpcLocation> remoteCandidates;
     for (Capital const& capital : capitals)
     {
         if (capital.team != botTeamId)
             continue;
 
         NpcLocation loc;
-        if (SelectCityServiceInZone(bot, capital.zoneId, service, loc))
-            candidates.push_back(loc);
+        if (!SelectCityServiceInZone(bot, capital.zoneId, service, loc))
+            continue;
+
+        bool const isLocal = IsSameLandmass(loc.loc.GetMapId(), capital.zoneId, city->mapid, cityZone);
+        (isLocal ? localCandidates : remoteCandidates).push_back(loc);
     }
 
+    auto const& candidates = localCandidates.empty() ? remoteCandidates : localCandidates;
     if (candidates.empty())
         return false;
 

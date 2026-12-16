@@ -897,17 +897,17 @@ public:
     // Backed by a startup-built per-(level, team) index; empty when there is no valid giver.
     std::vector<WorldLocation> GetValidQuestGiverLocations(Player* bot);
     std::vector<uint32> GetFlightNodesInZone(uint32 zoneId, TeamId team, uint32 excludeNode = 0) const;
+    // Zones on the bot's map are checked first.
     bool SelectAuctioneerByMap(Player* bot, NpcLocation& outAuctioneer);
-    // Pick a weighted destination capital for the bot's team, returning a banker
-    // position and the city's zone id. Resolves the zone from cached capital data
-    // so RPG callers never do a map-thread area lookup (which would load the map).
+    bool IsCitySafeForBot(Player* bot, uint32 zoneId) const;
+    // Cities on the bot's map are checked first.
+    // outZone comes from cached data, because an area lookup can load the map on a map thread.
     bool SelectCityDestination(Player* bot, WorldPosition& outPos, uint32& outZone);
     // Pick a random service NPC of the requested type within a city zone for the
     // bot's team. Random (not nearest) so repeated trips feel less robotic.
     bool SelectCityServiceInZone(Player* bot, uint32 zoneId, CityServiceType service, NpcLocation& out);
-    // Resolve a service NPC in any of the bot's faction capitals (fallback when the
-    // chosen destination zone, e.g. a neutral auction town, lacks the service).
-    bool SelectCityServiceInAnyCapital(Player* bot, CityServiceType service, NpcLocation& out);
+    // Capitals on the map of cityZone are checked first.
+    bool SelectCityServiceInAnyCapital(Player* bot, uint32 cityZone, CityServiceType service, NpcLocation& out);
     std::vector<WorldLocation> const& GetLocsPerLevelCache(uint8 level) { return locsPerLevelCache[level]; }
 
     template <class D, class W, class URBG>

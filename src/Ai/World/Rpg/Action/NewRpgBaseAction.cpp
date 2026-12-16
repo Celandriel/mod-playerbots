@@ -1104,6 +1104,10 @@ bool NewRpgBaseAction::CheckRpgStatusAvailable(NewRpgStatus status)
         }
         case RPG_GO_CITY:
         {
+            // A city trip would take the bot out of the Death Knight start zone.
+            if (bot->GetMapId() == MAP_EBON_HOLD)
+                return false;
+
             if (AreaTableEntry const* zone = sAreaTableStore.LookupEntry(bot->GetZoneId()))
             {
                 if (zone->flags & AREA_FLAG_CAPITAL)
@@ -1122,8 +1126,9 @@ bool NewRpgBaseAction::CheckRpgStatusAvailable(NewRpgStatus status)
                     return true;
             }
 
-            std::vector<WorldLocation> cities = sTravelMgr.GetCityLocations(bot);
-            return !cities.empty();
+            WorldPosition cityPos;
+            uint32 cityZone = 0;
+            return sTravelMgr.SelectCityDestination(bot, cityPos, cityZone);
         }
         case RPG_GO_CAMP:
         {
@@ -1283,7 +1288,7 @@ void NewRpgBaseAction::AppendCityServiceTask(std::vector<NewRpgInfo::CityTask>& 
     // auction town with no such service), direct the bot to a faction capital that can.
     TravelMgr::NpcLocation npcLoc;
     if (!sTravelMgr.SelectCityServiceInZone(bot, cityZone, service, npcLoc) &&
-        !sTravelMgr.SelectCityServiceInAnyCapital(bot, service, npcLoc))
+        !sTravelMgr.SelectCityServiceInAnyCapital(bot, cityZone, service, npcLoc))
         return;
 
     NewRpgInfo::CityTask task;
