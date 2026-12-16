@@ -1,10 +1,17 @@
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "DTKActions.h"
+#include "DTKTriggers.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool CorpseExplodeSpreadAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "trollgore");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "trollgore")) { return false; }
 
     float distance = 5.0f;
     float distanceExtra = 2.0f;
@@ -24,7 +31,7 @@ bool CorpseExplodeSpreadAction::Execute(Event /*event*/)
 
 bool AvoidArcaneFieldAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "novos the summoner");
+    Unit* boss = FindThreatTarget(bot, "novos the summoner");
     if (!boss) { return false; }
 
     float distance = 12.0f;  // 11 unit radius, 1 unit added as buffer
@@ -58,14 +65,9 @@ bool NovosDefaultPositionAction::Execute(Event /*event*/)
 
 bool NovosTargetPriorityAction::Execute(Event /*event*/)
 {
-    // TODO: This can be improved, some parts are still buggy.
-    // But it works for now and this fight is very easy
-
     // Designate a dps char to handle the stairs adds.
     // This is probably better as a melee, so just pick the first
     // melee dps in the party. If none exist, pick the first ranged.
-
-    // TODO: Switch to botAI->Index instead, cleaner
     Player* stairsDps = nullptr;
     GuidVector members = AI_VALUE(GuidVector, "group members");
     for (auto& member : members)
@@ -73,9 +75,9 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
         Player* groupMember = botAI->GetPlayer(member);
         if (!groupMember) { continue; }
 
-        if (botAI->IsDps(groupMember))
+        if (PlayerbotAI::IsDps(groupMember))
         {
-            if (botAI->IsMelee(groupMember))
+            if (PlayerbotAI::IsMelee(groupMember))
             {
                 // Found our first melee dps, grab handle and break
                 stairsDps = groupMember;
@@ -92,8 +94,6 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
     }
 
     Unit* selectedTargets[2] = {nullptr, nullptr};
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -104,7 +104,7 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
 
         // Tank priority:
         // Hulking Corpse -> Crystal Handler
-        if (botAI->IsTank(bot))
+        if (PlayerbotAI::IsTank(bot))
         {
             if (creatureId == NPC_HULKING_CORPSE)
                 selectedTargets[0] = unit;
@@ -131,7 +131,7 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
         }
         // All other dps priority:
         // Crystal Handler -> Hulking Corpse
-        else if (botAI->IsDps(bot))
+        else if (PlayerbotAI::IsDps(bot))
         {
             if (creatureId == NPC_CRYSTAL_HANDLER)
                 selectedTargets[0] = unit;
@@ -148,7 +148,6 @@ bool NovosTargetPriorityAction::Execute(Event /*event*/)
         {
             if (AI_VALUE(Unit*, "current target") != primaryTarget)
             {
-                // bot->Yell(primaryTarget->GetName(), LANG_UNIVERSAL);
                 return Attack(primaryTarget);
             }
             // Don't continue loop here, the target exists so we don't

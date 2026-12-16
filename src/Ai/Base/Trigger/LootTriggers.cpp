@@ -1,40 +1,47 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "LootTriggers.h"
-
 #include "LootObjectStack.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
 bool LootAvailableTrigger::IsActive()
 {
-    bool distanceCheck = false;
-    if (botAI->HasStrategy("stay", BOT_STATE_NON_COMBAT))
-    {
-        distanceCheck =
-            ServerFacade::instance().IsDistanceLessOrEqualThan(AI_VALUE2(float, "distance", "loot target"), CONTACT_DISTANCE);
-    }
-    else
-    {
-        distanceCheck = ServerFacade::instance().IsDistanceLessOrEqualThan(AI_VALUE2(float, "distance", "loot target"),
-                                                                 INTERACTION_DISTANCE - 2.0f);
-    }
+    if (!AI_VALUE(bool, "has available loot"))
+        return false;
 
-    // if loot target if empty, always pass distance check
-    return AI_VALUE(bool, "has available loot") &&
-        (distanceCheck || AI_VALUE(GuidVector, "all targets").empty());
+    LootObject lootTarget = AI_VALUE(LootObject, "loot target");
+    if (lootTarget.IsEmpty())
+        return true;
+
+    // A different nearest entry may be worth switching to; LootAction::isUseful applies the margin.
+    if (AI_VALUE(LootObject, "nearest loot").guid != lootTarget.guid)
+        return true;
+
+    bool const inRange = botAI->HasStrategy("stay", BOT_STATE_NON_COMBAT)
+                             ? ServerFacade::instance().IsDistanceLessOrEqualThan(
+                                   AI_VALUE2(float, "distance", "loot target"), CONTACT_DISTANCE)
+                             : AI_VALUE(bool, "can loot");
+    if (inRange || !AI_VALUE(LootObjectStack*, "available loot")->CanAttemptLoot(lootTarget.guid) ||
+        !lootTarget.IsLootPossible(bot))
+        return true;
+
+    // No hostile targets to deal with first. Last because "all targets" is an uncached grid search.
+    return AI_VALUE(GuidVector, "all targets").empty();
 }
 
 bool FarFromCurrentLootTrigger::IsActive()
 {
     LootObject loot = AI_VALUE(LootObject, "loot target");
-    if (!loot.IsLootPossible(bot))
+    if (loot.IsEmpty() || AI_VALUE(bool, "can loot") ||
+        !AI_VALUE(LootObjectStack*, "available loot")->CanAttemptLoot(loot.guid))
         return false;
 
-    return AI_VALUE2(float, "distance", "loot target") >= INTERACTION_DISTANCE - 2.0f;
+    return loot.IsLootPossible(bot);
 }
 
 bool CanLootTrigger::IsActive() { return AI_VALUE(bool, "can loot"); }

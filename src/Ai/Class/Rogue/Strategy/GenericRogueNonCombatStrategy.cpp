@@ -1,33 +1,14 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "GenericRogueNonCombatStrategy.h"
-
 #include "Playerbots.h"
-
-class GenericRogueNonCombatStrategyActionNodeFactory : public NamedObjectFactory<ActionNode>
-{
-public:
-    GenericRogueNonCombatStrategyActionNodeFactory()
-    {
-        creators["use deadly poison on off hand"] = &use_deadly_poison_on_off_hand;
-    }
-
-private:
-    static ActionNode* use_deadly_poison_on_off_hand([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode("use deadly poison on off hand",
-                              /*P*/ {},
-                              /*A*/ { NextAction("use instant poison on off hand") },
-                              /*C*/ {});
-    }
-};
 
 GenericRogueNonCombatStrategy::GenericRogueNonCombatStrategy(PlayerbotAI* botAI) : NonCombatStrategy(botAI)
 {
-    actionNodeFactories.Add(new GenericRogueNonCombatStrategyActionNodeFactory());
 }
 
 void GenericRogueNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& triggers)
@@ -38,13 +19,14 @@ void GenericRogueNonCombatStrategy::InitTriggers(std::vector<TriggerNode*>& trig
                                        { NextAction("sprint", ACTION_EMERGENCY + 1) }));
     triggers.push_back(new TriggerNode("enemy flagcarrier near",
                                        { NextAction("sprint", ACTION_EMERGENCY + 2) }));
+
     triggers.push_back(
         new TriggerNode("main hand weapon no enchant",
-                        { NextAction("use instant poison on main hand", 20.0f) }));
+                        { NextAction("use best main hand poison", ACTION_HIGH) }));
 
     triggers.push_back(
         new TriggerNode("off hand weapon no enchant",
-                        { NextAction("use deadly poison on off hand", 19.0f) }));
+                        { NextAction("use best off hand poison", ACTION_HIGH - 1) }));
 
     triggers.push_back(new TriggerNode("often", { NextAction("unstealth", 30.0f) }));
 }

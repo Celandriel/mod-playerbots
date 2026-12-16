@@ -1,9 +1,17 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "NexMultipliers.h"
-#include "NexActions.h"
-#include "GenericSpellActions.h"
 #include "ChooseTargetActions.h"
+#include "GenericSpellActions.h"
 #include "MovementActions.h"
+#include "NexActions.h"
 #include "NexTriggers.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 float FactionCommanderMultiplier::GetValue(Action* action)
 {
@@ -15,21 +23,21 @@ float FactionCommanderMultiplier::GetValue(Action* action)
         case DUNGEON_DIFFICULTY_NORMAL:
             if (faction == TEAM_ALLIANCE)
             {
-                boss = AI_VALUE2(Unit*, "find target", "horde commander");
+                boss = FindThreatTarget(bot, "horde commander");
             }
             else //if (faction == TEAM_HORDE)
             {
-                boss = AI_VALUE2(Unit*, "find target", "alliance commander");
+                boss = FindThreatTarget(bot, "alliance commander");
             }
             break;
         case DUNGEON_DIFFICULTY_HEROIC:
             if (faction == TEAM_ALLIANCE)
             {
-                boss = AI_VALUE2(Unit*, "find target", "commander kolurg");
+                boss = FindThreatTarget(bot, "commander kolurg");
             }
             else //if (faction == TEAM_HORDE)
             {
-                boss = AI_VALUE2(Unit*, "find target", "commander stoutbeard");
+                boss = FindThreatTarget(bot, "commander stoutbeard");
             }
             break;
         default:
@@ -49,7 +57,7 @@ float FactionCommanderMultiplier::GetValue(Action* action)
 
 float TelestraMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "grand magus telestra");
+    Unit* boss = FindThreatTarget(bot, "grand magus telestra");
     if (boss && boss->GetEntry() != NPC_TELESTRA)
     {
         // boss is split into clones, do not auto acquire target
@@ -63,7 +71,7 @@ float TelestraMultiplier::GetValue(Action* action)
 
 float AnomalusMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anomalus");
+    Unit* boss = FindThreatTarget(bot, "anomalus");
     if (boss && boss->HasAura(BUFF_RIFT_SHIELD))
     {
         if (dynamic_cast<DpsAssistAction*>(action))
@@ -76,7 +84,7 @@ float AnomalusMultiplier::GetValue(Action* action)
 
 float OrmorokMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ormorok the tree-shaper");
+    Unit* boss = FindThreatTarget(bot, "ormorok the tree-shaper");
     if (!boss) { return 1.0f; }
 
     // These are used for auto ranged repositioning, need to suppress so ranged dps don't ping-pong
@@ -87,10 +95,10 @@ float OrmorokMultiplier::GetValue(Action* action)
     // This boss is annoying and shuffles around a lot. Don't let tank move once fight has started.
     // Extra checks are to allow the tank to close distance and engage the boss initially
     if (dynamic_cast<MovementAction*>(action) && !dynamic_cast<DodgeSpikesAction*>(action)
-        && botAI->IsTank(bot) && bot->IsWithinMeleeRange(boss)
+        && PlayerbotAI::IsTank(bot) && bot->IsWithinMeleeRange(boss)
         && AI_VALUE2(bool, "facing", "current target"))
-        {
-            return 0.0f;
-        }
+    {
+        return 0.0f;
+    }
     return 1.0f;
 }

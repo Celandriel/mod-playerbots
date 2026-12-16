@@ -1,10 +1,14 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_OCTRIGGERS_H
 #define PLAYERBOTS_OCTRIGGERS_H
 
-#include "Trigger.h"
-#include "PlayerbotAIConfig.h"
-#include "GenericTriggers.h"
 #include "DungeonStrategyUtils.h"
+#include "Trigger.h"
 
 enum OculusIDs
 {
@@ -58,71 +62,63 @@ enum OculusIDs
 #define SPELL_EMPOWERED_ARCANE_EXPLOSION        DUNGEON_MODE(bot, SPELL_EMPOWERED_ARCANE_EXPLOSION_N, SPELL_EMPOWERED_ARCANE_EXPLOSION_H)
 #define SPELL_TIME_BOMB                         DUNGEON_MODE(bot, SPELL_TIME_BOMB_N, SPELL_TIME_BOMB_H)
 
-const std::vector<uint32> DRAKE_ITEMS = {ITEM_AMBER_ESSENCE, ITEM_EMERALD_ESSENCE, ITEM_RUBY_ESSENCE};
-const std::vector<uint32> DRAKE_SPELLS = {SPELL_AMBER_ESSENCE, SPELL_EMERALD_ESSENCE, SPELL_RUBY_ESSENCE};
-const uint32 OCULUS_MAP_ID = 578;
-
-// const float uromCoords[4][4] =
-// {
-//     {1177.47f, 937.722f, 527.405f, 2.21657f},
-//     {968.66f, 1042.53f, 527.32f, 0.077f},
-//     {1164.02f, 1170.85f, 527.321f, 3.66f},
-//     {1118.31f, 1080.377f, 508.361f, 4.25f}      // Inner ring, actual boss fight
-// };
+std::vector<uint32> const DRAKE_ITEMS = {ITEM_AMBER_ESSENCE, ITEM_EMERALD_ESSENCE, ITEM_RUBY_ESSENCE};
+std::vector<uint32> const DRAKE_SPELLS = {SPELL_AMBER_ESSENCE, SPELL_EMERALD_ESSENCE, SPELL_RUBY_ESSENCE};
+uint32 const OCULUS_MAP_ID = 578;
 
 class DrakosUnstableSphereTrigger : public Trigger
 {
 public:
-    DrakosUnstableSphereTrigger(PlayerbotAI* ai) : Trigger(ai, "drakos unstable sphere") {}
+    DrakosUnstableSphereTrigger(PlayerbotAI* botAI) : Trigger(botAI, "drakos unstable sphere") {}
     bool IsActive() override;
 };
 
 class DrakeMountTrigger : public Trigger
 {
 public:
-    DrakeMountTrigger(PlayerbotAI* ai) : Trigger(ai, "drake mount") {}
+    DrakeMountTrigger(PlayerbotAI* botAI) : Trigger(botAI, "drake mount") {}
     bool IsActive() override;
 };
 
 class DrakeDismountTrigger : public Trigger
 {
 public:
-    DrakeDismountTrigger(PlayerbotAI* ai) : Trigger(ai, "drake dismount") {}
+    DrakeDismountTrigger(PlayerbotAI* botAI) : Trigger(botAI, "drake dismount") {}
     bool IsActive() override;
 };
 
 class GroupFlyingTrigger : public Trigger
 {
 public:
-    GroupFlyingTrigger(PlayerbotAI* ai) : Trigger(ai, "drake fly") {}
+    GroupFlyingTrigger(PlayerbotAI* botAI) : Trigger(botAI, "drake fly") {}
     bool IsActive() override;
 };
 
 class DrakeCombatTrigger : public Trigger
 {
 public:
-    DrakeCombatTrigger(PlayerbotAI* ai) : Trigger(ai, "drake combat") {}
+    DrakeCombatTrigger(PlayerbotAI* botAI) : Trigger(botAI, "drake combat") {}
     bool IsActive() override;
 };
 
 class VarosCloudstriderTrigger : public Trigger
 {
 public:
-    VarosCloudstriderTrigger(PlayerbotAI* ai) : Trigger(ai, "varos cloudstrider") {}
+    VarosCloudstriderTrigger(PlayerbotAI* botAI) : Trigger(botAI, "varos cloudstrider") {}
     bool IsActive() override;
 };
 
 class UromArcaneExplosionTrigger : public Trigger
 {
 public:
-    UromArcaneExplosionTrigger(PlayerbotAI* ai) : Trigger(ai, "urom arcane explosion") {}
+    UromArcaneExplosionTrigger(PlayerbotAI* botAI) : Trigger(botAI, "urom arcane explosion") {}
     bool IsActive() override;
 };
 
 class UromTimeBombTrigger : public Trigger
 {
 public:
-    UromTimeBombTrigger(PlayerbotAI* ai) : Trigger(ai, "urom time bomb") {}
+    UromTimeBombTrigger(PlayerbotAI* botAI) : Trigger(botAI, "urom time bomb") {}
     bool IsActive() override;
 };
 

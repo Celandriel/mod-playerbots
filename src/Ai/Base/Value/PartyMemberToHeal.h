@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_PARTYMEMBERTOHEAL_H
@@ -23,6 +24,17 @@ public:
 protected:
     Unit* Calculate() override;
     bool Check(Unit* player) override;
+    virtual bool IsLastResort(Unit* unit);
+};
+
+class PartyMemberToShield : public PartyMemberToHeal
+{
+public:
+    PartyMemberToShield(PlayerbotAI* botAI) : PartyMemberToHeal(botAI, "party member to shield") {}
+
+protected:
+    bool Check(Unit* player) override;
+    bool IsLastResort(Unit* unit) override;
 };
 
 class PartyMemberToProtect : public PartyMemberValue

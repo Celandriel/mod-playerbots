@@ -1,301 +1,637 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_KARATRIGGERS_H
 #define PLAYERBOTS_KARATRIGGERS_H
 
+#include "EncounterHelpers.h"
+#include "KaraHelpers.h"
 #include "Trigger.h"
+#include <string>
 
-class ManaWarpIsAboutToExplodeTrigger : public Trigger
+// Shared
+
+class KarazhanEncounterTrigger : public Trigger
 {
 public:
-    ManaWarpIsAboutToExplodeTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "mana warp is about to explode") {}
+    KarazhanEncounterTrigger(
+        PlayerbotAI* botAI, std::string const& name, KaraHelpers::KaraBosses boss,
+        int32 checkInterval = 1)
+        : Trigger(botAI, name, checkInterval), _boss(boss) {}
+
+    bool IsActive() final
+    {
+        return EncounterHelpers::IsBossInProgress(
+            bot, KaraHelpers::KARA_MAP_ID, KaraHelpers::Id(_boss)) && IsActiveInEncounter();
+    }
+
+protected:
+    virtual bool IsActiveInEncounter() = 0;
+    Unit* GetEncounterBoss() { return KaraHelpers::GetKaraBoss(bot, _boss); }
+
+private:
+    KaraHelpers::KaraBosses const _boss;
+};
+
+class KarazhanNoEncounterInProgressTrigger : public Trigger
+{
+public:
+    KarazhanNoEncounterInProgressTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "karazhan no encounter in progress", 1000) {}
     bool IsActive() override;
 };
 
-class AttumenTheHuntsmanNeedTargetPriorityTrigger : public Trigger
+class KarazhanShamanShouldProtectAgainstFearTrigger : public Trigger
 {
 public:
-    AttumenTheHuntsmanNeedTargetPriorityTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "attumen the huntsman need target priority") {}
+    KarazhanShamanShouldProtectAgainstFearTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "karazhan shaman should protect against fear") {}
     bool IsActive() override;
 };
 
-class AttumenTheHuntsmanAttumenSpawnedTrigger : public Trigger
+// Trash (Mana Warps)
+
+class ManaWarpIncomingWarpBreachTrigger : public Trigger
 {
 public:
-    AttumenTheHuntsmanAttumenSpawnedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "attumen the huntsman attumen spawned") {}
+    ManaWarpIncomingWarpBreachTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "mana warp incoming warp breach") {}
     bool IsActive() override;
 };
 
-class AttumenTheHuntsmanAttumenIsMountedTrigger : public Trigger
+class ManaWarpTargetAtLowHealthTrigger : public Trigger
 {
 public:
-    AttumenTheHuntsmanAttumenIsMountedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "attumen the huntsman attumen is mounted") {}
+    ManaWarpTargetAtLowHealthTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "mana warp target at low health") {}
     bool IsActive() override;
 };
 
-class AttumenTheHuntsmanBossWipesAggroWhenMountingTrigger : public Trigger
+// Attumen the Huntsman
+
+class AttumenTheHuntsmanUnmountedShouldBeTankedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    AttumenTheHuntsmanBossWipesAggroWhenMountingTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "attumen the huntsman boss wipes aggro when mounting") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanUnmountedShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman unmounted should be tanked",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MoroesBossEngagedByMainTankTrigger : public Trigger
+class AttumenTheHuntsmanMidnightShouldBeFocusedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    MoroesBossEngagedByMainTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "moroes boss engaged by main tank") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanMidnightShouldBeFocusedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman midnight should be focused",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MoroesNeedTargetPriorityTrigger : public Trigger
+class AttumenTheHuntsmanMountedShouldBeTankedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    MoroesNeedTargetPriorityTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "moroes need target priority") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanMountedShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman mounted should be tanked",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MaidenOfVirtueHealersAreStunnedByRepentanceTrigger : public Trigger
+class AttumenTheHuntsmanShouldStackBehindTrigger : public KarazhanEncounterTrigger
 {
 public:
-    MaidenOfVirtueHealersAreStunnedByRepentanceTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "maiden of virtue healers are stunned by repentance") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanShouldStackBehindTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman should stack behind",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MaidenOfVirtueHolyWrathDealsChainDamageTrigger : public Trigger
+class AttumenTheHuntsmanShouldHoldDpsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    MaidenOfVirtueHolyWrathDealsChainDamageTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "maiden of virtue holy wrath deals chain damage") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanShouldHoldDpsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman should hold dps",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class BigBadWolfBossEngagedByTankTrigger : public Trigger
+class AttumenTheHuntsmanShouldManageDpsTimerTrigger : public KarazhanEncounterTrigger
 {
 public:
-    BigBadWolfBossEngagedByTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "big bad wolf boss engaged by tank") {}
-    bool IsActive() override;
+    AttumenTheHuntsmanShouldManageDpsTimerTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "attumen the huntsman should manage dps timer",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class BigBadWolfBossIsChasingLittleRedRidingHoodTrigger : public Trigger
+// Moroes <Tower Steward>
+
+class MoroesShouldPrioritizeGuestsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    BigBadWolfBossIsChasingLittleRedRidingHoodTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "big bad wolf boss is chasing little red riding hood") {}
-    bool IsActive() override;
+    MoroesShouldPrioritizeGuestsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "moroes should prioritize guests", KaraHelpers::KaraBosses::DATA_MOROES, 1000) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class RomuloAndJulianneBothBossesRevivedTrigger : public Trigger
+// Maiden of Virtue
+
+class MaidenOfVirtueShouldBeTankedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    RomuloAndJulianneBothBossesRevivedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "romulo and julianne both bosses revived") {}
-    bool IsActive() override;
+    MaidenOfVirtueShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "maiden of virtue should be tanked", KaraHelpers::KaraBosses::DATA_MAIDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class WizardOfOzNeedTargetPriorityTrigger : public Trigger
+class MaidenOfVirtueShouldBreakRepentanceTrigger : public KarazhanEncounterTrigger
 {
 public:
-    WizardOfOzNeedTargetPriorityTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "wizard of oz need target priority") {}
-    bool IsActive() override;
+    MaidenOfVirtueShouldBreakRepentanceTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "maiden of virtue should break repentance",
+            KaraHelpers::KaraBosses::DATA_MAIDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class WizardOfOzStrawmanIsVulnerableToFireTrigger : public Trigger
+class MaidenOfVirtueRangedShouldSpreadTrigger : public KarazhanEncounterTrigger
 {
 public:
-    WizardOfOzStrawmanIsVulnerableToFireTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "wizard of oz strawman is vulnerable to fire") {}
-    bool IsActive() override;
-};
-class TheCuratorAstralFlareSpawnedTrigger : public Trigger
-{
-public:
-    TheCuratorAstralFlareSpawnedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "the curator astral flare spawned") {}
-    bool IsActive() override;
+    MaidenOfVirtueRangedShouldSpreadTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "maiden of virtue ranged should spread", KaraHelpers::KaraBosses::DATA_MAIDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class TheCuratorBossEngagedByTanksTrigger : public Trigger
+class MaidenOfVirtueShamanShouldGroundHolyFireTrigger : public KarazhanEncounterTrigger
 {
 public:
-    TheCuratorBossEngagedByTanksTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "the curator boss engaged by tanks") {}
-    bool IsActive() override;
+    MaidenOfVirtueShamanShouldGroundHolyFireTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "maiden of virtue shaman should ground holy fire",
+            KaraHelpers::KaraBosses::DATA_MAIDEN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class TheCuratorBossAstralFlaresCastArcingSearTrigger : public Trigger
+// The Big Bad Wolf
+
+class BigBadWolfShouldBeTankedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    TheCuratorBossAstralFlaresCastArcingSearTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "the curator astral flares cast arcing sear") {}
-    bool IsActive() override;
+    BigBadWolfShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "big bad wolf should be tanked",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class TerestianIllhoofNeedTargetPriorityTrigger : public Trigger
+class BigBadWolfChasesRedHoodTrigger : public KarazhanEncounterTrigger
 {
 public:
-    TerestianIllhoofNeedTargetPriorityTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "terestian illhoof need target priority") {}
-    bool IsActive() override;
+    BigBadWolfChasesRedHoodTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "big bad wolf chases red hood",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class ShadeOfAranArcaneExplosionIsCastingTrigger : public Trigger
+class BigBadWolfVictimHasRedHoodTrigger : public KarazhanEncounterTrigger
 {
 public:
-    ShadeOfAranArcaneExplosionIsCastingTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "shade of aran arcane explosion is casting") {}
-    bool IsActive() override;
+    BigBadWolfVictimHasRedHoodTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "big bad wolf victim has red hood",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class ShadeOfAranFlameWreathIsActiveTrigger : public Trigger
+// Romulo and Julianne
+
+class RomuloAndJulianneShouldDieTogetherTrigger : public KarazhanEncounterTrigger
 {
 public:
-    ShadeOfAranFlameWreathIsActiveTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "shade of aran flame wreath is active") {}
-    bool IsActive() override;
+    RomuloAndJulianneShouldDieTogetherTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "romulo and julianne should die together",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class ShadeOfAranConjuredElementalsSummonedTrigger : public Trigger
+class JulianneDrinkingPoisonTrigger : public KarazhanEncounterTrigger
 {
 public:
-    ShadeOfAranConjuredElementalsSummonedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "shade of aran conjured elementals summoned") {}
-    bool IsActive() override;
+    JulianneDrinkingPoisonTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "julianne drinking poison",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class ShadeOfAranBossUsesCounterspellAndBlizzardTrigger : public Trigger
+// The Wizard of Oz
+
+class WizardOfOzShouldPrioritizeTargetsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    ShadeOfAranBossUsesCounterspellAndBlizzardTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "shade of aran boss uses counterspell and blizzard") {}
-    bool IsActive() override;
+    WizardOfOzShouldPrioritizeTargetsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "wizard of oz should prioritize targets",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteRedBeamIsActiveTrigger : public Trigger
+class WizardOfOzMageShouldBurnStrawmanTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteRedBeamIsActiveTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite red beam is active") {}
-    bool IsActive() override;
+    WizardOfOzMageShouldBurnStrawmanTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "wizard of oz mage should burn strawman",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteBlueBeamIsActiveTrigger : public Trigger
+// The Curator
+
+class TheCuratorShouldPrioritizeAstralFlaresTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteBlueBeamIsActiveTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite blue beam is active") {}
-    bool IsActive() override;
+    TheCuratorShouldPrioritizeAstralFlaresTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "the curator should prioritize astral flares",
+            KaraHelpers::KaraBosses::DATA_CURATOR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteGreenBeamIsActiveTrigger : public Trigger
+class TheCuratorShouldBeTankedTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteGreenBeamIsActiveTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite green beam is active") {}
-    bool IsActive() override;
+    TheCuratorShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "the curator should be tanked", KaraHelpers::KaraBosses::DATA_CURATOR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteBotIsNotBeamBlockerTrigger : public Trigger
+class TheCuratorRangedShouldSpreadTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteBotIsNotBeamBlockerTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite bot is not beam blocker") {}
-    bool IsActive() override;
+    TheCuratorRangedShouldSpreadTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "the curator ranged should spread", KaraHelpers::KaraBosses::DATA_CURATOR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteBossIsBanishedTrigger : public Trigger
+// Terestian Illhoof
+
+class TerestianIllhoofShouldPrioritizeTargetsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteBossIsBanishedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite boss is banished") {}
-    bool IsActive() override;
+    TerestianIllhoofShouldPrioritizeTargetsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "terestian illhoof should prioritize targets",
+            KaraHelpers::KaraBosses::DATA_TERESTIAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NetherspiteNeedToManageTimersAndTrackersTrigger : public Trigger
+// Shade of Aran
+
+class ShadeOfAranCastingArcaneExplosionTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NetherspiteNeedToManageTimersAndTrackersTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "netherspite need to manage timers and trackers") {}
-    bool IsActive() override;
+    ShadeOfAranCastingArcaneExplosionTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "shade of aran casting arcane explosion",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class PrinceMalchezaarBotIsEnfeebledTrigger : public Trigger
+class ShadeOfAranRangedInBlizzardTrigger : public KarazhanEncounterTrigger
 {
 public:
-    PrinceMalchezaarBotIsEnfeebledTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "prince malchezaar bot is enfeebled") {}
-    bool IsActive() override;
+    ShadeOfAranRangedInBlizzardTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "shade of aran ranged in blizzard", KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class PrinceMalchezaarInfernalsAreSpawnedTrigger : public Trigger
+class ShadeOfAranFlameWreathActiveTrigger : public KarazhanEncounterTrigger
 {
 public:
-    PrinceMalchezaarInfernalsAreSpawnedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "prince malchezaar infernals are spawned") {}
-    bool IsActive() override;
+    ShadeOfAranFlameWreathActiveTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "shade of aran flame wreath active",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class PrinceMalchezaarBossEngagedByMainTankTrigger : public Trigger
+class ShadeOfAranShouldPrioritizeElementalsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    PrinceMalchezaarBossEngagedByMainTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "prince malchezaar boss engaged by main tank") {}
-    bool IsActive() override;
+    ShadeOfAranShouldPrioritizeElementalsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "shade of aran should prioritize elementals",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbaneBossEngagedByMainTankTrigger : public Trigger
+class ShadeOfAranRangedShouldMaintainDistanceTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbaneBossEngagedByMainTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane boss engaged by main tank") {}
-    bool IsActive() override;
+    ShadeOfAranRangedShouldMaintainDistanceTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "shade of aran ranged should maintain distance",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbaneRangedBotsAreInCharredEarthTrigger : public Trigger
+// Netherspite
+
+class NetherspiteShouldBlockRedBeamTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbaneRangedBotsAreInCharredEarthTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane ranged bots are in charred earth") {}
-    bool IsActive() override;
+    NetherspiteShouldBlockRedBeamTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should block red beam",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbaneMainTankIsSusceptibleToFearTrigger : public Trigger
+class NetherspiteShouldBlockBlueOrGreenBeamTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbaneMainTankIsSusceptibleToFearTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane main tank is susceptible to fear") {}
-    bool IsActive() override;
+    NetherspiteShouldBlockBlueOrGreenBeamTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should block blue or green beam",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbanePetsIgnoreCollisionToChaseFlyingBossTrigger : public Trigger
+class NetherspiteNextBeamBlockerShouldPrepareTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbanePetsIgnoreCollisionToChaseFlyingBossTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane pets ignore collision to chase flying boss") {}
-    bool IsActive() override;
+    NetherspiteNextBeamBlockerShouldPrepareTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite next beam blocker should prepare",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbaneBossIsFlyingTrigger : public Trigger
+class NetherspiteShouldStandBetweenBeamsTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbaneBossIsFlyingTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane boss is flying") {}
-    bool IsActive() override;
+    NetherspiteShouldStandBetweenBeamsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should stand between beams",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class NightbaneNeedToManageTimersAndTrackersTrigger : public Trigger
+class NetherspiteShouldSpreadForNetherbreathTrigger : public KarazhanEncounterTrigger
 {
 public:
-    NightbaneNeedToManageTimersAndTrackersTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "nightbane need to manage timers and trackers") {}
-    bool IsActive() override;
+    NetherspiteShouldSpreadForNetherbreathTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should spread for netherbreath",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NetherspiteShouldHoldDpsTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NetherspiteShouldHoldDpsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should hold dps", KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NetherspiteShouldManagePetAggressionTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NetherspiteShouldManagePetAggressionTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should manage pet aggression",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NetherspiteShouldManageTimersAndTrackersTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NetherspiteShouldManageTimersAndTrackersTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "netherspite should manage timers and trackers",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+// Prince Malchezaar
+
+class PrinceMalchezaarBotIsEnfeebledTrigger : public KarazhanEncounterTrigger
+{
+public:
+    PrinceMalchezaarBotIsEnfeebledTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "prince malchezaar bot is enfeebled",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class PrinceMalchezaarNearHazardTrigger : public KarazhanEncounterTrigger
+{
+public:
+    PrinceMalchezaarNearHazardTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "prince malchezaar near hazard", KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class PrinceMalchezaarShouldBeTankedTrigger : public KarazhanEncounterTrigger
+{
+public:
+    PrinceMalchezaarShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "prince malchezaar should be tanked",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+// Nightbane
+
+class NightbaneShouldBeTankedTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane should be tanked", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneRangedShouldAvoidCharredEarthTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneRangedShouldAvoidCharredEarthTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane ranged should avoid charred earth",
+            KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneMeleeShouldAvoidCharredEarthTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneMeleeShouldAvoidCharredEarthTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane melee should avoid charred earth",
+            KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneShouldManagePetAggressionTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneShouldManagePetAggressionTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane should manage pet aggression",
+            KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneShouldHoldDpsTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneShouldHoldDpsTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane should hold dps", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneInFlightPhaseTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneInFlightPhaseTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane in flight phase", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneInLandingPhaseTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneInLandingPhaseTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane in landing phase", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class NightbaneShouldManageTimersAndTrackersTrigger : public KarazhanEncounterTrigger
+{
+public:
+    NightbaneShouldManageTimersAndTrackersTrigger(PlayerbotAI* botAI)
+        : KarazhanEncounterTrigger(
+            botAI, "nightbane should manage timers and trackers",
+            KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
 #endif

@@ -1,10 +1,10 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "ChatShortcutActions.h"
-
 #include "Event.h"
 #include "Formations.h"
 #include "PlayerbotTextMgr.h"
@@ -73,7 +73,7 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
         else
         {
             WorldLocation loc = formation->GetLocation();
-            if (Formation::IsNullLocation(loc) || loc.GetMapId() == -1)
+            if (Formation::IsNullLocation(loc) || loc.GetMapId() == MAPID_INVALID)
                 return false;
 
             MovementPriority priority = botAI->GetState() == BOT_STATE_COMBAT ? MovementPriority::MOVEMENT_COMBAT : MovementPriority::MOVEMENT_NORMAL;
@@ -94,7 +94,7 @@ bool FollowChatShortcutAction::Execute(Event /*event*/)
 
     /* Default mechanics takes care of this now.
     if (bot->GetMapId() != master->GetMapId() || (master && bot->GetDistance(master) >
-    sPlayerbotAIConfig.sightDistance))
+    sPlayerbotAIConfig.SightDistance))
     {
         if (bot->isDead())
         {
@@ -162,7 +162,7 @@ bool FleeChatShortcutAction::Execute(Event /*event*/)
     ResetReturnPosition();
     ResetStayPosition();
 
-    if (bot->GetMapId() != master->GetMapId() || bot->GetDistance(master) > sPlayerbotAIConfig.sightDistance)
+    if (bot->GetMapId() != master->GetMapId() || bot->GetDistance(master) > sPlayerbotAIConfig.SightDistance)
     {
         botAI->TellError(PlayerbotTextMgr::instance().GetBotTextOrDefault(
             "fleeing_far", "I will not flee with you - too far away", {}));
@@ -215,7 +215,7 @@ bool TankAttackChatShortcutAction::Execute(Event /*event*/)
     if (!master)
         return false;
 
-    if (!botAI->IsTank(bot))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
 
     botAI->Reset();

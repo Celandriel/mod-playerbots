@@ -1,13 +1,14 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "Formations.h"
-
 #include "Arrow.h"
 #include "Event.h"
 #include "Map.h"
+#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 
@@ -64,8 +65,8 @@ WorldLocation MoveAheadFormation::GetLocation()
     // if (master->isMoving())
     // {
     //     float ori = master->GetOrientation();
-    //     float x1 = x + sPlayerbotAIConfig.tooCloseDistance * cos(ori);
-    //     float y1 = y + sPlayerbotAIConfig.tooCloseDistance * sin(ori);
+    //     float x1 = x + sPlayerbotAIConfig.TooCloseDistance * cos(ori);
+    //     float y1 = y + sPlayerbotAIConfig.TooCloseDistance * sin(ori);
     //     float ground = map->GetHeight(x1, y1, z);
     //     if (ground > INVALID_HEIGHT)
     //     {
@@ -111,7 +112,7 @@ public:
         if (!ValidateTargetContext(master, bot, map))
             return Formation::NullLocation;
 
-        float range = sPlayerbotAIConfig.followDistance;
+        float range = sPlayerbotAIConfig.FollowDistance;
         float angle = GetFollowAngle();
         float x = master->GetPositionX() + cos(angle) * range;
         float y = master->GetPositionY() + sin(angle) * range;
@@ -127,7 +128,7 @@ public:
         return WorldLocation(master->GetMapId(), x, y, z);
     }
 
-    float GetMaxDistance() override { return sPlayerbotAIConfig.followDistance; }
+    float GetMaxDistance() override { return sPlayerbotAIConfig.FollowDistance; }
 };
 
 class ChaosFormation : public MoveAheadFormation
@@ -142,7 +143,7 @@ public:
         if (!ValidateTargetContext(master, bot, map))
             return Formation::NullLocation;
 
-        float range = sPlayerbotAIConfig.followDistance;
+        float range = sPlayerbotAIConfig.FollowDistance;
         float angle = GetFollowAngle();
 
         time_t now = time(nullptr);
@@ -150,8 +151,8 @@ public:
         {
             lastChangeTime = now;
 
-            dx = (urand(0, 10) / 10.0f - 0.5f) * sPlayerbotAIConfig.tooCloseDistance;
-            dy = (urand(0, 10) / 10.0f - 0.5f) * sPlayerbotAIConfig.tooCloseDistance;
+            dx = (urand(0, 10) / 10.0f - 0.5f) * sPlayerbotAIConfig.TooCloseDistance;
+            dy = (urand(0, 10) / 10.0f - 0.5f) * sPlayerbotAIConfig.TooCloseDistance;
             dr = std::sqrt(dx * dx + dy * dy);
         }
 
@@ -173,7 +174,7 @@ public:
         return WorldLocation(master->GetMapId(), x, y, z);
     }
 
-    float GetMaxDistance() override { return sPlayerbotAIConfig.followDistance + dr; }
+    float GetMaxDistance() override { return sPlayerbotAIConfig.FollowDistance + dr; }
 
 private:
     time_t lastChangeTime;
@@ -210,11 +211,11 @@ public:
                 range = botAI->GetRange("flee");
                 break;
             case CLASS_DRUID:
-                if (!botAI->IsTank(bot))
+                if (!PlayerbotAI::IsTank(bot))
                     range = botAI->GetRange("flee");
                 break;
             case CLASS_SHAMAN:
-                if (botAI->IsHeal(bot))
+                if (PlayerbotAI::IsHeal(bot))
                     range = botAI->GetRange("flee");
                 break;
         }
@@ -287,7 +288,7 @@ public:
         if (!group)
             return Formation::NullLocation;
 
-        float range = sPlayerbotAIConfig.followDistance;
+        float range = sPlayerbotAIConfig.FollowDistance;
 
         Player* master = GetMaster();
         if (!master)
@@ -307,33 +308,33 @@ public:
             if (!member || member == master)
                 continue;
 
-            if (botAI->IsTank(member))
+            if (PlayerbotAI::IsTank(member))
                 tanks.push_back(member);
             else
                 dps.push_back(member);
         }
 
-        if (botAI->IsTank(master))
+        if (PlayerbotAI::IsTank(master))
             tanks.insert(tanks.begin() + (tanks.size() + 1) / 2, master);
         else
             dps.insert(dps.begin() + (dps.size() + 1) / 2, master);
 
-        if (botAI->IsTank(bot) && botAI->IsTank(master))
+        if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsTank(master))
             return MoveLine(tanks, 0.0f, x, y, z, orientation, range);
 
-        if (!botAI->IsTank(bot) && !botAI->IsTank(master))
+        if (!PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsTank(master))
             return MoveLine(dps, 0.0f, x, y, z, orientation, range);
 
-        if (botAI->IsTank(bot) && !botAI->IsTank(master))
+        if (PlayerbotAI::IsTank(bot) && !PlayerbotAI::IsTank(master))
         {
-            float diff = (tanks.size() % 2 == 0) ? -sPlayerbotAIConfig.tooCloseDistance / 2.0f : 0.0f;
+            float diff = (tanks.size() % 2 == 0) ? -sPlayerbotAIConfig.TooCloseDistance / 2.0f : 0.0f;
             return MoveLine(tanks, diff, x + cos(orientation) * range, y + sin(orientation) * range, z, orientation,
                             range);
         }
 
-        if (!botAI->IsTank(bot) && botAI->IsTank(master))
+        if (!PlayerbotAI::IsTank(bot) && PlayerbotAI::IsTank(master))
         {
-            float diff = (dps.size() % 2 == 0) ? -sPlayerbotAIConfig.tooCloseDistance / 2.0f : 0.0f;
+            float diff = (dps.size() % 2 == 0) ? -sPlayerbotAIConfig.TooCloseDistance / 2.0f : 0.0f;
             return MoveLine(dps, diff, x - cos(orientation) * range, y - sin(orientation) * range, z, orientation,
                             range);
         }
@@ -354,8 +355,8 @@ public:
         if (!ValidateTargetContext(master, bot, map))
             return Formation::NullLocation;
 
-        float range = sPlayerbotAIConfig.farDistance;
-        float followRange = sPlayerbotAIConfig.followDistance;
+        float range = sPlayerbotAIConfig.FarDistance;
+        float followRange = sPlayerbotAIConfig.FollowDistance;
 
         if (ServerFacade::instance().GetDistance2d(bot, master) <= range)
             return Formation::NullLocation;
@@ -420,7 +421,6 @@ float Formation::GetFollowAngle()
 {
     Player* master = GetMaster();
     Group* group = bot->GetGroup();
-    PlayerbotAI* botAI = GET_PLAYERBOT_AI(bot);
 
     // If there's no master and no group
     if (!master && !group)
@@ -448,19 +448,19 @@ float Formation::GetFollowAngle()
                 continue;
 
             // Put DPS in the middle
-            if (!botAI->IsTank(member) && !botAI->IsHeal(member))
+            if (!PlayerbotAI::IsTank(member) && !PlayerbotAI::IsHeal(member))
             {
                 roster.insert(roster.begin() + roster.size() / 2, member);
             }
 
             // Put Healers in the middle
-            else if (botAI->IsHeal(member))
+            else if (PlayerbotAI::IsHeal(member))
             {
                 roster.insert(roster.begin() + roster.size() / 2, member);
             }
 
             // Handle tanks (alternate between front and back)
-            else if (botAI->IsTank(member))
+            else if (PlayerbotAI::IsTank(member))
             {
                 if (left)
                     roster.push_back(member);  // Place tank at the back
@@ -621,6 +621,8 @@ bool SetFormationAction::Execute(Event event)
             "Please set to any of:|cffffffff chaos (default), near, queue, circle, line, shield, arrow, melee, far");
         return false;
     }
+
+    PlayerbotRepository::instance().Save(botAI);
 
     std::ostringstream str;
     str << "Formation set to: " << formation;

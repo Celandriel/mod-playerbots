@@ -1,13 +1,18 @@
-#include "Playerbots.h"
-#include "ANActions.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
 
-bool AttackWebWrapAction::isUseful() { return !botAI->IsHeal(bot); }
+#include "ANActions.h"
+#include "ANTriggers.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
+
+bool AttackWebWrapAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool AttackWebWrapAction::Execute(Event /*event*/)
 {
     Unit* webWrap = nullptr;
-
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -27,7 +32,7 @@ bool AttackWebWrapAction::Execute(Event /*event*/)
     return Attack(webWrap);
 }
 
-bool WatchersTargetAction::isUseful() { return !botAI->IsHeal(bot); }
+bool WatchersTargetAction::isUseful() { return !PlayerbotAI::IsHeal(bot); }
 bool WatchersTargetAction::Execute(Event /*event*/)
 {
     // Always prioritise web wraps
@@ -80,7 +85,6 @@ bool WatchersTargetAction::Execute(Event /*event*/)
         {
             if (currTarget != target)
             {
-                // bot->Yell("ATTACKING "+target->GetName(), LANG_UNIVERSAL);
                 return Attack(target);
             }
             // Don't continue loop here, the target exists so we don't
@@ -96,7 +100,7 @@ bool WatchersTargetAction::Execute(Event /*event*/)
 bool AnubarakDodgePoundAction::isUseful() { return !AI_VALUE2(bool, "behind", "current target"); }
 bool AnubarakDodgePoundAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "anub'arak");
+    Unit* boss = FindThreatTarget(bot, "anub'arak");
     if (!boss) { return false; }
 
     float distance = bot->GetExactDist2d(boss->GetPosition());

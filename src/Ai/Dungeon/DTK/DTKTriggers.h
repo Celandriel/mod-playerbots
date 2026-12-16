@@ -1,10 +1,14 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_DTKTRIGGERS_H
 #define PLAYERBOTS_DTKTRIGGERS_H
 
-#include "Trigger.h"
-#include "PlayerbotAIConfig.h"
-#include "GenericTriggers.h"
 #include "DungeonStrategyUtils.h"
+#include "Trigger.h"
 
 enum DrakTharonIDs
 {
@@ -26,28 +30,21 @@ enum DrakTharonIDs
 class CorpseExplodeTrigger : public Trigger
 {
 public:
-    CorpseExplodeTrigger(PlayerbotAI* ai) : Trigger(ai, "corpse explode") {}
+    CorpseExplodeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "corpse explode") {}
     bool IsActive() override;
 };
 
 class ArcaneFieldTrigger : public Trigger
 {
 public:
-    ArcaneFieldTrigger(PlayerbotAI* ai) : Trigger(ai, "arcane field") {}
+    ArcaneFieldTrigger(PlayerbotAI* botAI) : Trigger(botAI, "arcane field") {}
     bool IsActive() override;
 };
-
-// class CrystalHandlerTrigger : public Trigger
-// {
-// public:
-//     CrystalHandlerTrigger(PlayerbotAI* ai) : Trigger(ai, "crystal handler") {}
-//     bool IsActive() override;
-// };
 
 class GiftOfTharonjaTrigger : public Trigger
 {
 public:
-    GiftOfTharonjaTrigger(PlayerbotAI* ai) : Trigger(ai, "gift of tharon'ja") {}
+    GiftOfTharonjaTrigger(PlayerbotAI* botAI) : Trigger(botAI, "gift of tharon'ja") {}
     bool IsActive() override;
 };
 

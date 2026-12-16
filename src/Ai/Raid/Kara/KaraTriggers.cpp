@@ -1,386 +1,540 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "KaraTriggers.h"
-#include "KaraHelpers.h"
+#include "EncounterHelpers.h"
 #include "KaraActions.h"
+#include "KaraHelpers.h"
 #include "Playerbots.h"
-#include "RaidBossHelpers.h"
+#include "RtiTargetValue.h"
+#include "ThreatHelpers.h"
+#include <algorithm>
+#include <cmath>
 
-using namespace KarazhanHelpers;
+using namespace KaraHelpers;
+using namespace EncounterHelpers;
 
-bool ManaWarpIsAboutToExplodeTrigger::IsActive()
+// Shared
+
+bool KarazhanNoEncounterInProgressTrigger::IsActive()
 {
-    Unit* manaWarp = AI_VALUE2(Unit*, "find target", "mana warp");
-    return manaWarp && manaWarp->GetHealthPct() < 15;
+    return !IsEncounterInProgress(bot, KARA_MAP_ID);
 }
 
-bool AttumenTheHuntsmanNeedTargetPriorityTrigger::IsActive()
+bool KarazhanShamanShouldProtectAgainstFearTrigger::IsActive()
 {
-    if (botAI->IsHeal(bot))
-        return false;
-
-    Unit* midnight = AI_VALUE2(Unit*, "find target", "midnight");
-    return midnight != nullptr;
+    return bot->getClass() == CLASS_SHAMAN && IsKarazhanFearCasterActive(bot);
 }
 
-bool AttumenTheHuntsmanAttumenSpawnedTrigger::IsActive()
-{
-    if (!botAI->IsAssistTankOfIndex(bot, 0))
-        return false;
+// Trash (Mana Warps)
 
-    Unit* attumen = GetFirstAliveUnitByEntry(botAI, NPC_ATTUMEN_THE_HUNTSMAN);
-    return attumen != nullptr;
+bool ManaWarpIncomingWarpBreachTrigger::IsActive()
+{
+    return GetManaWarpToStun(botAI);
 }
 
-bool AttumenTheHuntsmanAttumenIsMountedTrigger::IsActive()
+bool ManaWarpTargetAtLowHealthTrigger::IsActive()
 {
-    if (botAI->IsMainTank(bot))
-        return false;
-
-    Unit* attumenMounted = GetFirstAliveUnitByEntry(botAI, NPC_ATTUMEN_THE_HUNTSMAN_MOUNTED);
-    return attumenMounted && attumenMounted->GetVictim() != bot;
+    return GetManaWarpToStunNext(botAI);
 }
 
-bool AttumenTheHuntsmanBossWipesAggroWhenMountingTrigger::IsActive()
+// Attumen the Huntsman
+
+bool AttumenTheHuntsmanUnmountedShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
+    Unit* midnight = FindThreatTarget(bot, "midnight");
+    if (!midnight || IsAttumenMounted(midnight))
         return false;
 
-    Unit* midnight = AI_VALUE2(Unit*, "find target", "midnight");
-    return midnight != nullptr;
+    if (!FindThreatTarget(bot, "attumen the huntsman"))
+        return false;
+
+    return PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
 }
 
-bool MoroesBossEngagedByMainTankTrigger::IsActive()
+bool AttumenTheHuntsmanMidnightShouldBeFocusedTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsMainTank(bot))
+    Unit* midnight = FindThreatTarget(bot, "midnight");
+    if (!midnight || IsAttumenMounted(midnight))
         return false;
 
-    Unit* moroes = AI_VALUE2(Unit*, "find target", "moroes");
-    return moroes != nullptr;
+    if (AI_VALUE(Unit*, "current target") == midnight)
+        return false;
+
+    return !PlayerbotAI::IsAssistTankOfIndex(bot, 0, true);
 }
 
-bool MoroesNeedTargetPriorityTrigger::IsActive()
+bool AttumenTheHuntsmanMountedShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsDps(bot))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
 
-    Unit* dorothea = AI_VALUE2(Unit*, "find target", "baroness dorothea millstipe");
-    Unit* catriona = AI_VALUE2(Unit*, "find target", "lady catriona von'indi");
-    Unit* keira = AI_VALUE2(Unit*, "find target", "lady keira berrybuck");
-    Unit* rafe = AI_VALUE2(Unit*, "find target", "baron rafe dreuger");
-    Unit* robin = AI_VALUE2(Unit*, "find target", "lord robin daris");
-    Unit* crispin = AI_VALUE2(Unit*, "find target", "lord crispin ference");
-
-    Unit* target = GetFirstAliveUnit({ dorothea, catriona, keira, rafe, robin, crispin });
-    return target != nullptr;
+    Unit* attumen = GetMountedAttumen(bot);
+    return attumen && attumen->GetVictim() == bot;
 }
 
-bool MaidenOfVirtueHealersAreStunnedByRepentanceTrigger::IsActive()
+bool AttumenTheHuntsmanShouldStackBehindTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsTank(bot))
+    Unit* attumen = GetMountedAttumen(bot);
+    if (!attumen || attumen->GetVictim() == bot)
         return false;
 
-    Unit* maiden = AI_VALUE2(Unit*, "find target", "maiden of virtue");
+    if (PlayerbotAI::IsTank(bot) && PlayerbotAI::IsMainTank(bot))
+        return false;
+
+    return GetAttumenStackPosition(bot, attumen).has_value();
+}
+
+bool AttumenTheHuntsmanShouldHoldDpsTrigger::IsActiveInEncounter()
+{
+    return IsAttumenDpsHeld(bot);
+}
+
+bool AttumenTheHuntsmanShouldManageDpsTimerTrigger::IsActiveInEncounter()
+{
+    if (!IsMechanicTrackerBot(bot, KARA_MAP_ID))
+        return false;
+
+    Unit* midnight = FindThreatTarget(bot, "midnight");
+    return midnight && IsAttumenMounted(midnight);
+}
+
+// Moroes <Tower Steward>
+
+bool MoroesShouldPrioritizeGuestsTrigger::IsActiveInEncounter()
+{
+    return IsMechanicTrackerBot(bot, KARA_MAP_ID);
+}
+
+// Maiden of Virtue
+
+bool MaidenOfVirtueShouldBeTankedTrigger::IsActiveInEncounter()
+{
+    return PlayerbotAI::IsTank(bot);
+}
+
+bool MaidenOfVirtueShouldBreakRepentanceTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* maiden = GetEncounterBoss();
     return maiden && maiden->GetVictim() == bot;
 }
 
-bool MaidenOfVirtueHolyWrathDealsChainDamageTrigger::IsActive()
+bool MaidenOfVirtueRangedShouldSpreadTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsRanged(bot))
-        return false;
-
-    Unit* maiden = AI_VALUE2(Unit*, "find target", "maiden of virtue");
-    return maiden != nullptr;
+    return PlayerbotAI::IsRanged(bot);
 }
 
-bool BigBadWolfBossEngagedByTankTrigger::IsActive()
+bool MaidenOfVirtueShamanShouldGroundHolyFireTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsTank(bot) || bot->HasAura(SPELL_LITTLE_RED_RIDING_HOOD))
-        return false;
-
-    Unit* wolf = AI_VALUE2(Unit*, "find target", "the big bad wolf");
-    return wolf != nullptr;
+    return bot->getClass() == CLASS_SHAMAN;
 }
 
-bool BigBadWolfBossIsChasingLittleRedRidingHoodTrigger::IsActive()
+// The Big Bad Wolf
+
+bool BigBadWolfShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (!bot->HasAura(SPELL_LITTLE_RED_RIDING_HOOD))
+    if (!PlayerbotAI::IsTank(bot))
         return false;
 
-    Unit* wolf = AI_VALUE2(Unit*, "find target", "the big bad wolf");
-    return wolf != nullptr;
+    if (!GetOperaActor(bot, "the big bad wolf"))
+        return false;
+
+    return !IsLittleRedRidingHood(bot);
 }
 
-bool RomuloAndJulianneBothBossesRevivedTrigger::IsActive()
+bool BigBadWolfChasesRedHoodTrigger::IsActiveInEncounter()
 {
-    if (!IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
-        return false;
-
-    Unit* romulo = AI_VALUE2(Unit*, "find target", "romulo");
-    if (!romulo)
-        return false;
-
-    Unit* julianne = AI_VALUE2(Unit*, "find target", "julianne");
-    if (!julianne)
-        return false;
-
-    return true;
+    return IsLittleRedRidingHood(bot);
 }
 
-bool WizardOfOzNeedTargetPriorityTrigger::IsActive()
+bool BigBadWolfVictimHasRedHoodTrigger::IsActiveInEncounter()
 {
-    if (!IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
+    uint8 const botClass = bot->getClass();
+    if (botClass != CLASS_PALADIN && botClass != CLASS_PRIEST && botClass != CLASS_WARRIOR)
         return false;
 
-    Unit* dorothee = AI_VALUE2(Unit*, "find target", "dorothee");
-    Unit* tito = AI_VALUE2(Unit*, "find target", "tito");
-    Unit* roar = AI_VALUE2(Unit*, "find target", "roar");
-    Unit* strawman = AI_VALUE2(Unit*, "find target", "strawman");
-    Unit* tinhead = AI_VALUE2(Unit*, "find target", "tinhead");
-    Unit* crone = AI_VALUE2(Unit*, "find target", "the crone");
-
-    Unit* target = GetFirstAliveUnit({ dorothee, tito, roar, strawman, tinhead, crone });
-    return target != nullptr;
-}
-
-bool WizardOfOzStrawmanIsVulnerableToFireTrigger::IsActive()
-{
-    if (bot->getClass() != CLASS_MAGE)
+    Unit* wolf = GetOperaActor(bot, "the big bad wolf");
+    if (!wolf)
         return false;
 
-    Unit* strawman = AI_VALUE2(Unit*, "find target", "strawman");
-    return strawman && strawman->IsAlive();
+    Player* target = GetBigBadWolfRedHood(wolf);
+    return target && target != bot;
 }
 
-bool TheCuratorAstralFlareSpawnedTrigger::IsActive()
+// Romulo and Julianne
+
+bool RomuloAndJulianneShouldDieTogetherTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsDps(bot))
+    if (!IsMechanicTrackerBot(bot, KARA_MAP_ID))
         return false;
 
-    Unit* flare = AI_VALUE2(Unit*, "find target", "astral flare");
-    return flare != nullptr;
+    return GetOperaActor(bot, "romulo") && GetOperaActor(bot, "julianne");
 }
 
-bool TheCuratorBossEngagedByTanksTrigger::IsActive()
+bool JulianneDrinkingPoisonTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsMainTank(bot) && !botAI->IsAssistTankOfIndex(bot, 0))
+    return IsJulianneDrinkingPoison(AI_VALUE(Unit*, "current target"));
+}
+
+// The Wizard of Oz
+
+bool WizardOfOzShouldPrioritizeTargetsTrigger::IsActiveInEncounter()
+{
+    if (!IsMechanicTrackerBot(bot, KARA_MAP_ID))
         return false;
 
-    Unit* curator = AI_VALUE2(Unit*, "find target", "the curator");
-    return curator != nullptr;
-}
-
-bool TheCuratorBossAstralFlaresCastArcingSearTrigger::IsActive()
-{
-    if (!botAI->IsRanged(bot))
-        return false;
-
-    Unit* curator = AI_VALUE2(Unit*, "find target", "the curator");
-    return curator != nullptr;
-}
-
-bool TerestianIllhoofNeedTargetPriorityTrigger::IsActive()
-{
-    if (!IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
-        return false;
-
-    Unit* illhoof = AI_VALUE2(Unit*, "find target", "terestian illhoof");
-    return illhoof != nullptr;
-}
-
-bool ShadeOfAranArcaneExplosionIsCastingTrigger::IsActive()
-{
-    Unit* aran = AI_VALUE2(Unit*, "find target", "shade of aran");
-    return aran && aran->HasUnitState(UNIT_STATE_CASTING) &&
-           aran->FindCurrentSpellBySpellId(SPELL_ARCANE_EXPLOSION) &&
-           !IsFlameWreathActive(botAI, bot);
-}
-
-bool ShadeOfAranFlameWreathIsActiveTrigger::IsActive()
-{
-    Unit* aran = AI_VALUE2(Unit*, "find target", "shade of aran");
-    return aran && IsFlameWreathActive(botAI, bot);
-}
-
-// Exclusion of Banish is so the player may Banish elementals if they wish
-bool ShadeOfAranConjuredElementalsSummonedTrigger::IsActive()
-{
-    if (!IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
-        return false;
-
-    Unit* elemental = AI_VALUE2(Unit*, "find target", "conjured elemental");
-    return elemental && elemental->IsAlive() &&
-           !elemental->HasAura(SPELL_WARLOCK_BANISH);
-}
-
-bool ShadeOfAranBossUsesCounterspellAndBlizzardTrigger::IsActive()
-{
-    if (!botAI->IsRanged(bot))
-        return false;
-
-    Unit* aran = AI_VALUE2(Unit*, "find target", "shade of aran");
-    return aran && !(aran->HasUnitState(UNIT_STATE_CASTING) &&
-           aran->FindCurrentSpellBySpellId(SPELL_ARCANE_EXPLOSION)) &&
-           !IsFlameWreathActive(botAI, bot);
-}
-
-bool NetherspiteRedBeamIsActiveTrigger::IsActive()
-{
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    if (!netherspite || netherspite->HasAura(SPELL_NETHERSPITE_BANISHED))
-        return false;
-
-    Unit* redPortal = bot->FindNearestCreature(NPC_RED_PORTAL, 150.0f);
-    return redPortal != nullptr;
-}
-
-bool NetherspiteBlueBeamIsActiveTrigger::IsActive()
-{
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    if (!netherspite || netherspite->HasAura(SPELL_NETHERSPITE_BANISHED))
-        return false;
-
-    Unit* bluePortal = bot->FindNearestCreature(NPC_BLUE_PORTAL, 150.0f);
-    return bluePortal != nullptr;
-}
-
-bool NetherspiteGreenBeamIsActiveTrigger::IsActive()
-{
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    if (!netherspite || netherspite->HasAura(SPELL_NETHERSPITE_BANISHED))
-        return false;
-
-    Unit* greenPortal = bot->FindNearestCreature(NPC_GREEN_PORTAL, 150.0f);
-    return greenPortal != nullptr;
-}
-
-bool NetherspiteBotIsNotBeamBlockerTrigger::IsActive()
-{
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    if (!netherspite || netherspite->HasAura(SPELL_NETHERSPITE_BANISHED))
-        return false;
-
-    auto [redBlocker, greenBlocker, blueBlocker] = GetCurrentBeamBlockers(botAI, bot);
-    return bot != redBlocker && bot != blueBlocker && bot != greenBlocker;
-}
-
-bool NetherspiteBossIsBanishedTrigger::IsActive()
-{
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    if (!netherspite || !netherspite->HasAura(SPELL_NETHERSPITE_BANISHED))
-        return false;
-
-    std::vector<Unit*> voidZones = GetAllVoidZones(botAI, bot);
-    for (Unit* vz : voidZones)
+    for (char const* actor : OZ_TARGETS)
     {
-        if (bot->GetExactDist2d(vz) < 4.0f)
+        if (GetOperaActor(bot, actor))
             return true;
     }
 
     return false;
 }
 
-bool NetherspiteNeedToManageTimersAndTrackersTrigger::IsActive()
+bool WizardOfOzMageShouldBurnStrawmanTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsTank(bot) && !IsMechanicTrackerBot(botAI, bot, KARAZHAN_MAP_ID, nullptr))
+    if (bot->getClass() != CLASS_MAGE)
         return false;
 
-    Unit* netherspite = AI_VALUE2(Unit*, "find target", "netherspite");
-    return netherspite != nullptr;
+    Unit* strawman = GetOperaActor(bot, "strawman");
+    return strawman && !strawman->HasAura(Id(KaraSpells::SPELL_BURNING_STRAW));
 }
 
-bool PrinceMalchezaarBotIsEnfeebledTrigger::IsActive()
+// The Curator
+
+bool TheCuratorShouldPrioritizeAstralFlaresTrigger::IsActiveInEncounter()
 {
-    return bot->HasAura(SPELL_ENFEEBLE);
+    return IsMechanicTrackerBot(bot, KARA_MAP_ID) && FindThreatTarget(bot, "astral flare");
 }
 
-bool PrinceMalchezaarInfernalsAreSpawnedTrigger::IsActive()
+bool TheCuratorShouldBeTankedTrigger::IsActiveInEncounter()
 {
-    if (botAI->IsMainTank(bot) || bot->HasAura(SPELL_ENFEEBLE))
-        return false;
-
-    Unit* malchezaar = AI_VALUE2(Unit*, "find target", "prince malchezaar");
-    return malchezaar != nullptr;
+    return PlayerbotAI::IsTank(bot);
 }
 
-bool PrinceMalchezaarBossEngagedByMainTankTrigger::IsActive()
+bool TheCuratorRangedShouldSpreadTrigger::IsActiveInEncounter()
 {
-    if (!botAI->IsMainTank(bot))
-        return false;
-
-    Unit* malchezaar = AI_VALUE2(Unit*, "find target", "prince malchezaar");
-    return malchezaar != nullptr;
+    return PlayerbotAI::IsRanged(bot);
 }
 
-bool NightbaneBossEngagedByMainTankTrigger::IsActive()
-{
-    if (!botAI->IsMainTank(bot))
-        return false;
+// Terestian Illhoof
 
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    return nightbane && nightbane->GetPositionZ() <= NIGHTBANE_FLIGHT_Z;
+bool TerestianIllhoofShouldPrioritizeTargetsTrigger::IsActiveInEncounter()
+{
+    return IsMechanicTrackerBot(bot, KARA_MAP_ID);
 }
 
-bool NightbaneRangedBotsAreInCharredEarthTrigger::IsActive()
-{
-    if (!botAI->IsRanged(bot))
-        return false;
+// Shade of Aran
 
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    return nightbane && nightbane->GetPositionZ() <= NIGHTBANE_FLIGHT_Z;
+bool ShadeOfAranCastingArcaneExplosionTrigger::IsActiveInEncounter()
+{
+    // Return false for rooted bots (Chains of Ice) so they can at least keep casting.
+    Unit* aran = GetEncounterBoss();
+    return aran && IsAranCastingArcaneExplosion(aran) && botAI->CanMove();
 }
 
-bool NightbaneMainTankIsSusceptibleToFearTrigger::IsActive()
+// Ranged only. Blizzard circles around Aran, and its patches don't reach bots meleeing him.
+bool ShadeOfAranRangedInBlizzardTrigger::IsActiveInEncounter()
 {
-    if (bot->getClass() != CLASS_PRIEST)
+    if (!bot->HasAura(Id(KaraSpells::SPELL_ARAN_BLIZZARD)))
         return false;
 
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    if (!nightbane)
+    // Return false for rooted bots (Chains of Ice) so they can at least keep casting.
+    return PlayerbotAI::IsRanged(bot) && botAI->CanMove();
+}
+
+bool ShadeOfAranFlameWreathActiveTrigger::IsActiveInEncounter()
+{
+    // Do not check for Aran here. A bot that does not find Aran (most likely due to being battle
+    // rezzed between the 5s zone combat pulses) still needs to stop moving for Flame Wreath.
+    Unit* aran = GetEncounterBoss();
+    if (!IsFlameWreathInProgress(botAI, aran))
         return false;
 
-    Player* mainTank = nullptr;
-    if (Group* group = bot->GetGroup())
+    // Bots sheeped by Mass Polymorph have to keep wandering, just like a player would.
+    if (!botAI->CanMove())
+        return false;
+
+    // The bot could be moving to its attack target or to somebody it's healing.
+    float const attackRange =
+        PlayerbotAI::IsMelee(bot) ? sPlayerbotAIConfig.MeleeDistance : botAI->GetRange("spell");
+    return !CanReachTargetDuringFlameWreath(
+            botAI, aran, AI_VALUE(Unit*, "current target"), attackRange) &&
+        !CanReachTargetDuringFlameWreath(
+            botAI, aran, AI_VALUE(Unit*, "party member to heal"), botAI->GetRange("heal"));
+}
+
+// The elementals aren't found from threat lists because they enter combat with the raid only once,
+// when they're summoned. A tracker that is resurrected after that wouldn't be on their lists.
+bool ShadeOfAranShouldPrioritizeElementalsTrigger::IsActiveInEncounter()
+{
+    if (!IsMechanicTrackerBot(bot, KARA_MAP_ID))
+        return false;
+
+    GuidVector const elementals = GetUnbanishedConjuredElementals(bot);
+    if (elementals.empty())
+        return false;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+
+    ObjectGuid const skull = group->GetTargetIcon(RtiTargetValue::skullIndex);
+    return std::find(elementals.begin(), elementals.end(), skull) == elementals.end();
+}
+
+bool ShadeOfAranRangedShouldMaintainDistanceTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsRanged(bot))
+        return false;
+
+    Unit* aran = GetEncounterBoss();
+    if (!aran)
+        return false;
+
+    if (bot->HasAura(Id(KaraSpells::SPELL_ARAN_BLIZZARD)))
+        return false;
+
+    float const distance = bot->GetExactDist2d(aran);
+    if (distance >= ARAN_RANGED_MIN_DISTANCE - ARAN_RANGED_BAND_TOLERANCE &&
+        distance <= ARAN_RANGED_MAX_DISTANCE + ARAN_RANGED_BAND_TOLERANCE)
     {
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            Player* member = ref->GetSource();
-            if (member && botAI->IsMainTank(member))
-            {
-                mainTank = member;
-                break;
-            }
-        }
+        return false;
     }
 
-    return mainTank && !mainTank->HasAura(SPELL_FEAR_WARD) &&
-           botAI->CanCastSpell("fear ward", mainTank);
-}
-
-bool NightbanePetsIgnoreCollisionToChaseFlyingBossTrigger::IsActive()
-{
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    if (!nightbane)
+    if (IsAranCastingArcaneExplosion(aran) || IsFlameWreathInProgress(botAI, aran))
         return false;
 
-    Pet* pet = bot->GetPet();
-    return pet && pet->IsAlive();
+    // If elementals are up, let ranged have freedom to reach them even if outside the band.
+    return GetUnbanishedConjuredElementals(bot).empty();
 }
 
-bool NightbaneBossIsFlyingTrigger::IsActive()
+// Netherspite
+
+bool NetherspiteShouldBlockRedBeamTrigger::IsActiveInEncounter()
 {
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    if (!nightbane || nightbane->GetPositionZ() <= NIGHTBANE_FLIGHT_Z)
+    KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
+    return state &&
+        state->netherspiteBeams[Id(NetherspiteBeam::Red)].blocker == bot->GetGUID();
+}
+
+bool NetherspiteShouldBlockBlueOrGreenBeamTrigger::IsActiveInEncounter()
+{
+    KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
+    if (!state || state->netherspiteBeams[Id(NetherspiteBeam::Red)].blocker == bot->GetGUID())
         return false;
 
-    const uint32 instanceId = nightbane->GetMap()->GetInstanceId();
-    const time_t now = std::time(nullptr);
-    const uint8 flightPhaseDurationSeconds = 35;
-
-    return nightbaneFlightPhaseStartTimer.find(instanceId) != nightbaneFlightPhaseStartTimer.end() &&
-           (now - nightbaneFlightPhaseStartTimer[instanceId] < flightPhaseDurationSeconds);
+    Position const* position = FindNetherspiteBlockerPosition(*state, bot->GetGUID());
+    return position && bot->GetExactDist2d(*position) > NETHERSPITE_BEAM_POSITION_TOLERANCE;
 }
 
-bool NightbaneNeedToManageTimersAndTrackersTrigger::IsActive()
+bool NetherspiteNextBeamBlockerShouldPrepareTrigger::IsActiveInEncounter()
 {
-    Unit* nightbane = AI_VALUE2(Unit*, "find target", "nightbane");
-    return nightbane != nullptr;
+    KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
+    Position const* position =
+        state ? FindNetherspiteNextPosition(*state, bot->GetGUID()) : nullptr;
+    return position && bot->GetExactDist2d(*position) > NETHERSPITE_BEAM_POSITION_TOLERANCE;
+}
+
+bool NetherspiteShouldStandBetweenBeamsTrigger::IsActiveInEncounter()
+{
+    KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
+    if (!state || !AreNetherspitePortalsKnown(*state) ||
+        IsNetherspiteBlockerOrNext(*state, bot->GetGUID()))
+    {
+        return false;
+    }
+
+    Unit* netherspite = GetEncounterBoss();
+    return netherspite && !IsBanishPhase(netherspite) && !IsBetweenNetherspiteBeams(
+        bot, *netherspite, *state, bot->GetPositionX(), bot->GetPositionY());
+}
+
+bool NetherspiteShouldSpreadForNetherbreathTrigger::IsActiveInEncounter()
+{
+    KaraInstanceState const* state = FindKaraState(bot->GetInstanceId());
+    NetherspiteBanishSlot const* slot =
+        state ? FindNetherspiteBanishSlot(*state, bot->GetGUID()) : nullptr;
+    if (!slot)
+        return false;
+
+    // Slots last until the tracker's next update, which can come after the banish phase ends.
+    Unit* netherspite = GetEncounterBoss();
+    if (!netherspite || !IsBanishPhase(netherspite))
+        return false;
+
+    if (!IsClearOfVoidZones(
+            *state, bot->GetPositionX(), bot->GetPositionY(), NETHERSPITE_VZ_CLEARANCE))
+    {
+        return true;
+    }
+
+    if (netherspite->GetExactDist2d(bot) > netherspite->GetExactDist2d(slot->position) +
+            NETHERSPITE_BANISH_SLOT_RADIUS_TOLERANCE)
+    {
+        return true;
+    }
+
+    float const gap = Position::NormalizeOrientation(
+        netherspite->GetAngle(bot->GetPositionX(), bot->GetPositionY()) -
+        netherspite->GetAngle(slot->position.GetPositionX(), slot->position.GetPositionY()));
+    return std::min(gap, 2.0f * static_cast<float>(M_PI) - gap) >
+        NETHERSPITE_BANISH_SLOT_TOLERANCE;
+}
+
+bool NetherspiteShouldHoldDpsTrigger::IsActiveInEncounter()
+{
+    Unit* netherspite = GetEncounterBoss();
+    return netherspite && IsNetherspiteDpsHeld(bot, netherspite);
+}
+
+bool NetherspiteShouldManagePetAggressionTrigger::IsActiveInEncounter()
+{
+    if (!HasControllableMinion(bot))
+        return false;
+
+    Unit* netherspite = GetEncounterBoss();
+    return netherspite && IsMinionStanceWrongForHold(bot, IsNetherspiteDpsHeld(bot, netherspite));
+}
+
+bool NetherspiteShouldManageTimersAndTrackersTrigger::IsActiveInEncounter()
+{
+    return IsMechanicTrackerBot(bot, KARA_MAP_ID);
+}
+
+// Prince Malchezaar
+
+bool PrinceMalchezaarBotIsEnfeebledTrigger::IsActiveInEncounter()
+{
+    Aura const* enfeeble = bot->GetAura(Id(KaraSpells::SPELL_ENFEEBLE));
+    if (!enfeeble)
+        return false;
+
+    Unit* malchezaar = GetEncounterBoss();
+    if (!malchezaar)
+        return false;
+
+    bool const canNovaHit = CanShadowNovaHitEnfeebled(malchezaar, *enfeeble);
+    if ((canNovaHit && bot->GetExactDist(malchezaar) < MALC_SHADOW_NOVA_CLEARANCE) ||
+        !IsClearOfInfernals(*bot, GetLandedInfernals(bot), MALC_HELLFIRE_CLEARANCE))
+    {
+        return true;
+    }
+
+    Action* action = context->GetAction("prince malchezaar enfeebled bot run to safety");
+    return action &&
+        static_cast<PrinceMalchezaarEnfeebledBotRunToSafetyAction*>(action)->HasDestinationFor(
+            enfeeble->GetApplyTime(), canNovaHit);
+}
+
+bool PrinceMalchezaarNearHazardTrigger::IsActiveInEncounter()
+{
+    if (bot->HasAura(Id(KaraSpells::SPELL_ENFEEBLE)))
+        return false;
+
+    Unit* malchezaar = GetEncounterBoss();
+    if (malchezaar && malchezaar->GetVictim() == bot && PlayerbotAI::IsTank(bot))
+        return false;
+
+    if (!IsClearOfInfernals(*bot, GetLandedInfernals(bot), MALC_HELLFIRE_CLEARANCE) ||
+        (malchezaar && PlayerbotAI::IsRanged(bot) &&
+         bot->GetExactDist(malchezaar) < MALC_SHADOW_NOVA_CLEARANCE))
+    {
+        return true;
+    }
+
+    Action* action = context->GetAction("prince malchezaar move clear of hazards");
+    return action &&
+        static_cast<PrinceMalchezaarMoveClearOfHazardsAction*>(action)->HasDestination();
+}
+
+bool PrinceMalchezaarShouldBeTankedTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* malchezaar = GetEncounterBoss();
+    if (!malchezaar)
+        return false;
+
+    return malchezaar->GetVictim() == bot || PlayerbotAI::IsMainTank(bot);
+}
+
+// Nightbane
+
+bool NightbaneShouldBeTankedTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsTank(bot))
+        return false;
+
+    Unit* nightbane = GetEncounterBoss();
+    if (!nightbane || IsNightbaneFlying(nightbane))
+        return false;
+
+    return nightbane->GetVictim() == bot || PlayerbotAI::IsMainTank(bot);
+}
+
+bool NightbaneRangedShouldAvoidCharredEarthTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsRanged(bot))
+        return false;
+
+    Unit* nightbane = GetEncounterBoss();
+    return nightbane && !IsNightbaneFlying(nightbane);
+}
+
+bool NightbaneMeleeShouldAvoidCharredEarthTrigger::IsActiveInEncounter()
+{
+    if (!PlayerbotAI::IsMelee(bot))
+        return false;
+
+    Unit* nightbane = GetEncounterBoss();
+    return nightbane && !IsNightbaneFlying(nightbane) &&
+        HoldsNightbaneGroundPosition(botAI, *nightbane);
+}
+
+bool NightbaneShouldManagePetAggressionTrigger::IsActiveInEncounter()
+{
+    if (!HasControllableMinion(bot))
+        return false;
+
+    Unit* nightbane = GetEncounterBoss();
+    return nightbane && IsMinionStanceWrongForHold(bot, IsNightbaneDpsHeld(bot, nightbane));
+}
+
+bool NightbaneShouldHoldDpsTrigger::IsActiveInEncounter()
+{
+    Unit* nightbane = GetEncounterBoss();
+    return nightbane && !IsNightbaneFlying(nightbane) && IsNightbaneDpsHeld(bot, nightbane);
+}
+
+bool NightbaneInFlightPhaseTrigger::IsActiveInEncounter()
+{
+    Unit* nightbane = GetEncounterBoss();
+    if (!nightbane || !IsNightbaneFlying(nightbane))
+        return false;
+
+    KaraInstanceState const* state = FindKaraState(nightbane->GetInstanceId());
+    return state && state->nightbaneFlightStackPosition;
+}
+
+bool NightbaneInLandingPhaseTrigger::IsActiveInEncounter()
+{
+    Unit* nightbane = GetEncounterBoss();
+    if (!nightbane || !IsNightbaneFlying(nightbane) || IsNightbaneFlightPhaseActive(nightbane))
+        return false;
+
+    return AI_VALUE(Unit*, "current target") == nightbane;
+}
+
+bool NightbaneShouldManageTimersAndTrackersTrigger::IsActiveInEncounter()
+{
+    return IsMechanicTrackerBot(bot, KARA_MAP_ID);
 }

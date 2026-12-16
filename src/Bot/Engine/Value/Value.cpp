@@ -1,10 +1,10 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "Value.h"
-
 #include "PerfMonitor.h"
 #include "Playerbots.h"
 #include "Timer.h"
@@ -131,7 +131,8 @@ Unit* UnitCalculatedValue::Get()
     }
     else
     {
-        time_t now = getMSTime();
+        // getMSTime() wraps every ~49.7 days: keep uint32 so the compare wraps with it.
+        uint32 now = getMSTime();
         if (!lastCheckTime || now - lastCheckTime >= checkInterval)
         {
             lastCheckTime = now;
@@ -154,4 +155,12 @@ Unit* UnitManualSetValue::Get()
     if (value && value->IsInWorld())
         return value;
     return nullptr;
+}
+
+std::string const DisperseDistanceValue::Save() { return std::to_string(value); }
+
+bool DisperseDistanceValue::Load(std::string const text)
+{
+    value = atof(text.c_str());
+    return true;
 }

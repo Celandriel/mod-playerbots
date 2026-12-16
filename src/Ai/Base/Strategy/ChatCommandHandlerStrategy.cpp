@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "ChatCommandHandlerStrategy.h"
@@ -66,16 +67,23 @@ void ChatCommandHandlerStrategy::InitTriggers(std::vector<TriggerNode*>& trigger
     triggers.push_back(new TriggerNode("max dps", { NextAction("max dps chat shortcut", relevance) }));
     triggers.push_back(new TriggerNode("attackers", { NextAction("tell attackers", relevance) }));
     triggers.push_back(new TriggerNode("target", { NextAction("tell target", relevance) }));
+    triggers.push_back(new TriggerNode("target me", { NextAction("target me", relevance) }));
     triggers.push_back(new TriggerNode("pull", { NextAction("pull my target", relevance) }));
     triggers.push_back(new TriggerNode("pull back", { NextAction("pull my target", relevance) }));
     triggers.push_back(new TriggerNode("pull rti", { NextAction("pull rti target", relevance) }));
     triggers.push_back(new TriggerNode("ready", { NextAction("ready check", relevance) }));
+    triggers.push_back(new TriggerNode("rebuff", { NextAction("force rebuff", relevance) }));
     triggers.push_back(new TriggerNode("naxx", {NextAction("naxx chat shortcut", relevance) }));
     triggers.push_back(new TriggerNode("bwl", { NextAction("bwl chat shortcut", relevance) }));
     triggers.push_back(new TriggerNode("dps", { NextAction("tell estimated dps", relevance) }));
     triggers.push_back(new TriggerNode("disperse", { NextAction("disperse set", relevance) }));
     triggers.push_back(new TriggerNode("qi", { NextAction("query item usage", relevance) }));
     triggers.push_back(new TriggerNode("focus heal", { NextAction("focus heal targets", relevance) }));
+}
+
+void ChatCommandHandlerStrategy::InitReactionTriggers(std::vector<TriggerNode*>& triggers)
+{
+    InitTriggers(triggers);
 }
 
 // Commands where trigger name == action name.
@@ -129,9 +137,7 @@ ChatCommandHandlerStrategy::ChatCommandHandlerStrategy(PlayerbotAI* botAI) : Pas
     supported.push_back("position");
     supported.push_back("summon");
     supported.push_back("who");
-    supported.push_back("save mana");
     supported.push_back("formation");
-    supported.push_back("stance");
     supported.push_back("cancel tree form");
     supported.push_back("cancel travel form");
     supported.push_back("cancel bear form");
@@ -160,6 +166,7 @@ ChatCommandHandlerStrategy::ChatCommandHandlerStrategy(PlayerbotAI* botAI) : Pas
     supported.push_back("guild remove");
     supported.push_back("guild leave");
     supported.push_back("rtsc");
+    supported.push_back("eat");
     supported.push_back("drink");
     supported.push_back("calc");
     supported.push_back("roll");

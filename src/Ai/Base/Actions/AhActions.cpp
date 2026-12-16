@@ -25,14 +25,14 @@ bool AhSellAction::PostAuctionSell(Item* item, ItemTemplate const* proto, Object
 {
     if (policy.undercutChance && urand(1, 100) <= policy.undercutChance)
     {
-        uint32 minPct = std::max<uint32>(100, sPlayerbotAIConfig.auctionHouseUndercutMinPct);
-        uint32 maxPct = std::max<uint32>(minPct, sPlayerbotAIConfig.auctionHouseUndercutMaxPct);
+        uint32 minPct = std::max<uint32>(100, sPlayerbotAIConfig.AuctionHouseUndercutMinPct);
+        uint32 maxPct = std::max<uint32>(minPct, sPlayerbotAIConfig.AuctionHouseUndercutMaxPct);
         uint32 anchorUnitPrice = marketSnapshot.HasData() ? marketSnapshot.minUnitBuyout : unitPrice;
         unitPrice = BotAuctionUtils::RoundAuctionPrice(
             double(anchorUnitPrice) * 100.0 / urand(minPct, maxPct));
     }
 
-    uint32 startBid = std::max<uint32>(sPlayerbotAIConfig.auctionHouseMinBidPrice,
+    uint32 startBid = std::max<uint32>(sPlayerbotAIConfig.AuctionHouseMinBidPrice,
         BotAuctionUtils::RoundAuctionPrice(double(itemCount) * unitPrice * policy.minBidPct / 100.0));
     uint32 minBuyoutPct = std::max<uint32>(100, policy.buyoutMinPct);
     uint32 maxBuyoutPct = std::max<uint32>(minBuyoutPct, policy.buyoutMaxPct);
@@ -86,7 +86,7 @@ bool AhSellAction::QueueMarketQuery(ItemTemplate const* proto, ObjectGuid const&
 
 bool AhSellAction::Execute(Event /*event*/)
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
@@ -273,7 +273,7 @@ bool AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
         if (dstSlot == NULL_SLOT || !buyList.count(dstSlot))
             continue;
 
-        if (bot->BotCanUseItem(proto) != EQUIP_ERR_OK)
+        if (bot->CanUseItem(proto) != EQUIP_ERR_OK)
             continue;
 
         buyCandidates.push_back({auctionId, itemEntry, buyout, bidPrice, itemCount});
@@ -363,7 +363,7 @@ bool AhSearchResultAction::PostAuctionBid(AhItem const& candidate, ObjectGuid au
 
 bool AhSearchResultAction::Execute(Event event)
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     WorldPacket p(event.getPacket());
@@ -451,7 +451,7 @@ bool AhSearchResultAction::Execute(Event event)
 
 bool AhCommandResultAction::Execute(Event event)
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     WorldPacket p(event.getPacket());
@@ -504,7 +504,7 @@ bool AhCommandResultAction::Execute(Event event)
 
 bool AhBidderNotificationAction::Execute(Event event)
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     WorldPacket p(event.getPacket());

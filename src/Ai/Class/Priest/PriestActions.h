@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_PRIESTACTIONS_H
@@ -58,7 +59,14 @@ BUFF_PARTY_ACTION(CastPowerInfusionOnPartyAction, "power infusion");
 BUFF_ACTION(CastInnerFocusAction, "inner focus");
 // disc 2.4.3 talents
 BUFF_ACTION(CastPainSuppressionAction, "pain suppression");
-PROTECT_ACTION(CastPainSuppressionProtectAction, "pain suppression");
+class CastPainSuppressionOnPartyAction : public CastProtectSpellAction, public PartyMemberActionNameSupport
+{
+public:
+    CastPainSuppressionOnPartyAction(PlayerbotAI* botAI)
+        : CastProtectSpellAction(botAI, "pain suppression"), PartyMemberActionNameSupport("pain suppression") {}
+
+    std::string const getName() override { return PartyMemberActionNameSupport::getName(); }
+};
 
 // holy
 HEAL_ACTION(CastLesserHealAction, "lesser heal");
@@ -69,7 +77,6 @@ HEAL_ACTION(CastRenewAction, "renew");
 HEAL_PARTY_ACTION(CastLesserHealOnPartyAction, "lesser heal", 50.0f, HealingManaEfficiency::MEDIUM);
 HEAL_PARTY_ACTION(CastHealOnPartyAction, "heal", 50.0f, HealingManaEfficiency::MEDIUM);
 HEAL_PARTY_ACTION(CastGreaterHealOnPartyAction, "greater heal", 50.0f, HealingManaEfficiency::MEDIUM);
-HEAL_PARTY_ACTION(CastPowerWordShieldOnPartyAction, "power word: shield", 15.0f, HealingManaEfficiency::VERY_HIGH);
 HEAL_PARTY_ACTION(CastFlashHealOnPartyAction, "flash heal", 15.0f, HealingManaEfficiency::LOW);
 HEAL_PARTY_ACTION(CastRenewOnPartyAction, "renew", 15.0f, HealingManaEfficiency::VERY_HIGH);
 // HEAL_PARTY_ACTION(CastPrayerOfMendingAction, "prayer of mending", 10.0f, HealingManaEfficiency::HIGH);
@@ -88,8 +95,8 @@ HEAL_PARTY_ACTION(CastPrayerOfHealingAction, "prayer of healing", 15.0f, Healing
 class CastCircleOfHealingAction : public HealPartyMemberAction
 {
 public:
-    CastCircleOfHealingAction(PlayerbotAI* ai)
-        : HealPartyMemberAction(ai, "circle of healing", 15.0f, HealingManaEfficiency::HIGH)
+    CastCircleOfHealingAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(botAI, "circle of healing", 15.0f, HealingManaEfficiency::HIGH)
     {
     }
 };
@@ -117,12 +124,17 @@ public:
 SPELL_ACTION(CastShadowWordDeathAction, "shadow word: death");
 
 // shadow
-DEBUFF_CHECKISOWNER_ACTION(CastPowerWordPainAction, "shadow word: pain");
-DEBUFF_ENEMY_ACTION(CastPowerWordPainOnAttackerAction, "shadow word: pain");
+DEBUFF_CHECKISOWNER_ACTION(CastShadowWordPainAction, "shadow word: pain");
+DEBUFF_ENEMY_ACTION(CastShadowWordPainOnAttackerAction, "shadow word: pain");
 SPELL_ACTION(CastMindBlastAction, "mind blast");
 SPELL_ACTION(CastPsychicScreamAction, "psychic scream");
 DEBUFF_ACTION(CastMindSootheAction, "mind soothe");
-BUFF_ACTION_U(CastFadeAction, "fade", bot->GetGroup());
+class CastFadeAction : public CastBuffSpellAction
+{
+public:
+    CastFadeAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "fade") {}
+    bool isUseful() override;
+};
 class CastShadowProtectionAction : public GroupBuffSpellAction
 {
 public:
@@ -152,8 +164,6 @@ BUFF_ACTION(CastTouchOfWeaknessAction, "touch of weakness");
 DEBUFF_ACTION(CastHexOfWeaknessAction, "hex of weakness");
 BUFF_ACTION(CastShadowguardAction, "shadowguard");
 HEAL_ACTION(CastDesperatePrayerAction, "desperate prayer");
-BUFF_ACTION(CastFearWardAction, "fear ward");
-BUFF_PARTY_ACTION(CastFearWardOnPartyAction, "fear ward");
 SPELL_ACTION_U(CastStarshardsAction, "starshards",
                (AI_VALUE2(uint8, "mana", "self target") > 50 && AI_VALUE(Unit*, "current target") &&
                 AI_VALUE2(float, "distance", "current target") > 15.0f));
@@ -175,7 +185,7 @@ public:
 class CastDispersionAction : public CastSpellAction
 {
 public:
-    CastDispersionAction(PlayerbotAI* ai) : CastSpellAction(ai, "dispersion") {}
+    CastDispersionAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "dispersion") {}
 
     virtual std::string const GetTargetName() { return "self target"; }
 };
@@ -183,7 +193,8 @@ public:
 class CastPenanceOnPartyAction : public HealPartyMemberAction
 {
 public:
-    CastPenanceOnPartyAction(PlayerbotAI* ai) : HealPartyMemberAction(ai, "penance", 25.0f, HealingManaEfficiency::HIGH)
+    CastPenanceOnPartyAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(botAI, "penance", 25.0f, HealingManaEfficiency::HIGH)
     {
     }
 };
@@ -191,7 +202,7 @@ public:
 class CastHymnOfHopeAction : public CastSpellAction
 {
 public:
-    CastHymnOfHopeAction(PlayerbotAI* ai) : CastSpellAction(ai, "hymn of hope") {}
+    CastHymnOfHopeAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "hymn of hope") {}
 
     virtual std::string const GetTargetName() { return "self target"; }
 };
@@ -199,7 +210,7 @@ public:
 class CastDivineHymnAction : public CastSpellAction
 {
 public:
-    CastDivineHymnAction(PlayerbotAI* ai) : CastSpellAction(ai, "divine hymn") {}
+    CastDivineHymnAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "divine hymn") {}
 
     virtual std::string const GetTargetName() { return "self target"; }
 };
@@ -207,28 +218,28 @@ public:
 class CastShadowfiendAction : public CastSpellAction
 {
 public:
-    CastShadowfiendAction(PlayerbotAI* ai) : CastSpellAction(ai, "shadowfiend") {}
+    CastShadowfiendAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "shadowfiend") {}
 
     virtual std::string const GetTargetName() { return "current target"; }
 };
 
-class CastPowerWordShieldOnAlmostFullHealthBelowAction : public HealPartyMemberAction
+class CastPowerWordShieldOnPartyAction : public HealPartyMemberAction
 {
 public:
-    CastPowerWordShieldOnAlmostFullHealthBelowAction(PlayerbotAI* ai)
-        : HealPartyMemberAction(ai, "power word: shield", 15.0f, HealingManaEfficiency::HIGH)
+    CastPowerWordShieldOnPartyAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(
+            botAI, "power word: shield", 15.0f, HealingManaEfficiency::VERY_HIGH)
     {
     }
 
-    bool isUseful() override;
-    Unit* GetTarget() override;
+    std::string const GetTargetName() override { return "party member to shield"; }
 };
 
 class CastPowerWordShieldOnNotFullAction : public HealPartyMemberAction
 {
 public:
-    CastPowerWordShieldOnNotFullAction(PlayerbotAI* ai)
-        : HealPartyMemberAction(ai, "power word: shield", 5.0f, HealingManaEfficiency::HIGH)
+    CastPowerWordShieldOnNotFullAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(botAI, "power word: shield", 5.0f, HealingManaEfficiency::HIGH)
     {
     }
 
@@ -236,10 +247,16 @@ public:
     Unit* GetTarget() override;
 };
 
+class CastFearWardOnMainTankAction : public BuffOnMainTankAction
+{
+public:
+    CastFearWardOnMainTankAction(PlayerbotAI* botAI) : BuffOnMainTankAction(botAI, "fear ward") {}
+};
+
 class CastMindSearAction : public CastSpellAction
 {
 public:
-    CastMindSearAction(PlayerbotAI* ai) : CastSpellAction(ai, "mind sear") {}
+    CastMindSearAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "mind sear") {}
 
     ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
 };
@@ -247,8 +264,8 @@ public:
 class CastGuardianSpiritOnPartyAction : public HealPartyMemberAction
 {
 public:
-    CastGuardianSpiritOnPartyAction(PlayerbotAI* ai)
-        : HealPartyMemberAction(ai, "guardian spirit", 40.0f, HealingManaEfficiency::MEDIUM)
+    CastGuardianSpiritOnPartyAction(PlayerbotAI* botAI)
+        : HealPartyMemberAction(botAI, "guardian spirit", 40.0f, HealingManaEfficiency::MEDIUM)
     {
     }
 };

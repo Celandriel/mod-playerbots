@@ -1,14 +1,21 @@
-#include "FoSMultipliers.h"
-#include "FoSActions.h"
-#include "GenericSpellActions.h"
-#include "ChooseTargetActions.h"
-#include "MovementActions.h"
-#include "FoSTriggers.h"
-#include "FoSActions.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
 
-float BronjahmMultiplier::GetValue(Action* action) {
-    Unit* boss = AI_VALUE2(Unit *, "find target", "bronjahm");
-    if (!boss)
+#include "FoSMultipliers.h"
+#include "ChooseTargetActions.h"
+#include "FoSActions.h"
+#include "FoSTriggers.h"
+#include "GenericSpellActions.h"
+#include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
+
+float BronjahmMultiplier::GetValue(Action* action)
+{
+    if (!FindThreatTarget(bot, "bronjahm"))
         return 1.0f;
 
     if (dynamic_cast<TankAssistAction*>(action))
@@ -26,7 +33,6 @@ float BronjahmMultiplier::GetValue(Action* action) {
 
 float AttackFragmentMultiplier::GetValue(Action* action)
 {
-
     Unit* fragment = nullptr;
 
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
@@ -41,7 +47,7 @@ float AttackFragmentMultiplier::GetValue(Action* action)
         }
     }
 
-    if (fragment && botAI->IsDps(bot) && dynamic_cast<BronjahmGroupPositionAction*>(action))
+    if (fragment && PlayerbotAI::IsDps(bot) && dynamic_cast<BronjahmGroupPositionAction*>(action))
         return 0.0f;
 
     return 1.0f;

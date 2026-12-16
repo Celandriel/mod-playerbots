@@ -1,18 +1,19 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "HunterTriggers.h"
 #include "GenericSpellActions.h"
 #include "GenericTriggers.h"
 #include "HunterActions.h"
+#include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
-#include "ServerFacade.h"
 #include "SharedDefines.h"
-#include "Player.h"
+#include "TargetValue.h"
 
 bool KillCommandTrigger::IsActive()
 {
@@ -71,7 +72,7 @@ bool HuntersPetLowHealthTrigger::IsActive()
 bool HuntersPetMediumHealthTrigger::IsActive()
 {
     Unit* pet = AI_VALUE(Unit*, "pet target");
-    return pet && AI_VALUE2(uint8, "health", "pet target") < sPlayerbotAIConfig.mediumHealth &&
+    return pet && AI_VALUE2(uint8, "health", "pet target") < sPlayerbotAIConfig.MediumHealth &&
            !AI_VALUE2(bool, "dead", "pet target") && !AI_VALUE2(bool, "mounted", "self target");
 }
 
@@ -89,7 +90,7 @@ bool HunterAspectOfTheViperTrigger::IsActive()
         return false;
 
     return BuffTrigger::IsActive() &&
-           AI_VALUE2(uint8, "mana", "self target") < (sPlayerbotAIConfig.lowMana / 2);
+           AI_VALUE2(uint8, "mana", "self target") < (sPlayerbotAIConfig.LowMana / 2);
 }
 
 bool HunterAspectOfThePackTrigger::IsActive()
@@ -108,24 +109,8 @@ bool HunterHasAmmoTrigger::IsActive()
     return !AmmoCountTrigger::IsActive();
 }
 
-bool SwitchToRangedTrigger::IsActive()
-{
-    Unit* target = AI_VALUE(Unit*, "current target");
-    return botAI->HasStrategy("close", BOT_STATE_COMBAT) && target &&
-           (target->GetVictim() != bot &&
-            ServerFacade::instance().IsDistanceGreaterThan(AI_VALUE2(float, "distance", "current target"), 8.0f));
-}
-
-bool SwitchToMeleeTrigger::IsActive()
-{
-    Unit* target = AI_VALUE(Unit*, "current target");
-    return botAI->HasStrategy("ranged", BOT_STATE_COMBAT) && target &&
-           (target->GetVictim() == bot &&
-            ServerFacade::instance().IsDistanceLessOrEqualThan(AI_VALUE2(float, "distance", "current target"), 8.0f));
-}
-
 // Valid targets for "Improved Tracking".
-// Optional/Utility targets (uncomment for selfbot).
+// Optional/Utility targets (uncomment for SelfBot).
 bool NoTrackTrigger::IsActive()
 {
     std::vector<std::string> track_list = {
@@ -180,8 +165,7 @@ bool VolleyChannelCheckTrigger::IsActive()
     if (Spell* spell = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
         spell && VOLLEY_SPELL_IDS.count(spell->m_spellInfo->Id))
     {
-        uint8 attackerCount = AI_VALUE(uint8, "attacker count");
-        return attackerCount < minEnemies;
+        return !HasEnoughAoeTargets(botAI, bot->GetPosition(), sPlayerbotAIConfig.SightDistance, minEnemies);
     }
 
     return false;

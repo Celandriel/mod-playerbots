@@ -1,10 +1,14 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_HOSTRIGGERS_H
 #define PLAYERBOTS_HOSTRIGGERS_H
 
-#include "Trigger.h"
-#include "PlayerbotAIConfig.h"
-#include "GenericTriggers.h"
 #include "DungeonStrategyUtils.h"
+#include "Trigger.h"
 
 enum HallsOfStoneIDs
 {
@@ -22,14 +26,14 @@ enum HallsOfStoneIDs
 class KrystallusGroundSlamTrigger : public Trigger
 {
 public:
-    KrystallusGroundSlamTrigger(PlayerbotAI* ai) : Trigger(ai, "krystallus ground slam") {}
+    KrystallusGroundSlamTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krystallus ground slam") {}
     bool IsActive() override;
 };
 
 class SjonnirLightningRingTrigger : public Trigger
 {
 public:
-    SjonnirLightningRingTrigger(PlayerbotAI* ai) : Trigger(ai, "sjonnir lightning ring") {}
+    SjonnirLightningRingTrigger(PlayerbotAI* botAI) : Trigger(botAI, "sjonnir lightning ring") {}
     bool IsActive() override;
 };
 

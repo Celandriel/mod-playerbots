@@ -25,6 +25,7 @@
 #include "ObjectGuid.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotOperations.h"
+#include "PlayerbotsDatabase.h"
 #include "PlayerbotWorldThreadProcessor.h"
 #include "Player.h"
 #include "RandomPlayerbotMgr.h"
@@ -248,7 +249,7 @@ namespace BotAuctionUtils
         if (!IsAuctionableReagent(item->GetTemplate()))
             return 1;
 
-        uint32 const naturalUnit = std::max<uint32>(1, sPlayerbotAIConfig.auctionHouseMaterialStackSize);
+        uint32 const naturalUnit = std::max<uint32>(1, sPlayerbotAIConfig.AuctionHouseMaterialStackSize);
         uint32 const inventoryCap = std::min<uint32>(itemCount, item->GetMaxStackCount());
 
         uint32 maxStackCount = policy.maxStackCount ? policy.maxStackCount : naturalUnit;
@@ -538,7 +539,7 @@ private:
     {
         if (!observedAt)
             return false;
-        uint32 ttl = std::max<uint32>(1, sPlayerbotAIConfig.auctionPriceCacheTtlSeconds);
+        uint32 ttl = std::max<uint32>(1, sPlayerbotAIConfig.AuctionPriceCacheTtlSeconds);
         return uint32(time(nullptr)) - observedAt < ttl;
     }
 
@@ -611,9 +612,9 @@ private:
     [[nodiscard]] PlayerbotAuctionItemPolicy MakeDefaultPolicy() const
     {
         PlayerbotAuctionItemPolicy policy;
-        policy.buyoutMinPct = std::max<uint32>(100, sPlayerbotAIConfig.auctionHouseBuyoutMinPct);
-        policy.buyoutMaxPct = std::max<uint32>(policy.buyoutMinPct, sPlayerbotAIConfig.auctionHouseBuyoutMaxPct);
-        policy.undercutChance = std::min<uint32>(100, sPlayerbotAIConfig.auctionHouseUndercutChance);
+        policy.buyoutMinPct = std::max<uint32>(100, sPlayerbotAIConfig.AuctionHouseBuyoutMinPct);
+        policy.buyoutMaxPct = std::max<uint32>(policy.buyoutMinPct, sPlayerbotAIConfig.AuctionHouseBuyoutMaxPct);
+        policy.undercutChance = std::min<uint32>(100, sPlayerbotAIConfig.AuctionHouseUndercutChance);
         return policy;
     }
 

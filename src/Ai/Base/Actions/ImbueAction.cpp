@@ -1,10 +1,10 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "ImbueAction.h"
-
 #include "Event.h"
 #include "Playerbots.h"
 
@@ -22,30 +22,8 @@ bool ImbueWithPoisonAction::Execute(Event /*event*/)
     if (bot->getStandState() != UNIT_STAND_STATE_STAND)
         bot->SetStandState(UNIT_STAND_STATE_STAND);
 
-    static const std::vector<uint32_t> prioritizedInstantPoisons = {
-        INSTANT_POISON_IX, INSTANT_POISON_VIII, INSTANT_POISON_VII, INSTANT_POISON_VI, INSTANT_POISON_V, INSTANT_POISON_IV,
-        INSTANT_POISON_III, INSTANT_POISON_II, INSTANT_POISON
-    };
-
-    static const std::vector<uint32_t> prioritizedDeadlyPoisons = {
-        DEADLY_POISON_IX, DEADLY_POISON_VIII, DEADLY_POISON_VII, DEADLY_POISON_VI, DEADLY_POISON_V, DEADLY_POISON_IV,
-        DEADLY_POISON_III, DEADLY_POISON_II, DEADLY_POISON
-    };
-
-    // Check if we have any deadly or instant poisons
-    Item* deadlyPoison = nullptr;
-    for (auto id : prioritizedDeadlyPoisons)
-    {
-        deadlyPoison = botAI->FindConsumable(id);
-        if (deadlyPoison) break;
-    }
-
-    Item* instantPoison = nullptr;
-    for (auto id : prioritizedInstantPoisons)
-    {
-        instantPoison = botAI->FindConsumable(id);
-        if (instantPoison) break;
-    }
+    Item* const deadlyPoison = botAI->FindDeadlyPoison();
+    Item* const instantPoison = botAI->FindInstantPoison();
 
     // Mainhand
     Item* poison = nullptr;
@@ -204,7 +182,7 @@ TryEmergencyAction::TryEmergencyAction(PlayerbotAI* botAI) : Action(botAI, "try 
 bool TryEmergencyAction::Execute(Event /*event*/)
 {
     // Do not use consumable if bot can heal self
-    if ((botAI->IsHeal(bot)) && (bot->GetPowerPct(POWER_MANA) > 20))
+    if ((PlayerbotAI::IsHeal(bot)) && (bot->GetPowerPct(POWER_MANA) > 20))
         return false;
 
     // If bot does not have aggro: use bandage instead of potion/stone/crystal

@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_STATSWEIGHTCALCULATOR_H
@@ -29,14 +30,17 @@ public:
     StatsWeightCalculator(Player* player);
     void Reset();
     float CalculateItem(uint32 itemId, int32 randomPropertyId = 0, int32 slot = -1);
-    float CalculateEnchant(uint32 enchantId);
+    float CalculateEnchant(uint32 enchantId, uint32 weaponDelay = 0, bool isRanged = false);
     int32 PickBestRandomPropertyId(uint32 itemId);
 
     void SetOverflowPenalty(bool apply) { enable_overflow_penalty_ = apply; }
     void SetItemSetBonus(bool apply) { enable_item_set_bonus_ = apply; }
-    void SetQualityBlend(bool apply) { enable_quality_blend_ = apply; }
     void SetPvpSpec(bool isPvp) { pvpSpec_ = isPvp; }
     void SetExcludeResilience(bool exclude) { exclude_resilience_ = exclude; }
+
+    // Read access for diagnostics (e.g. the `calc` chat command)
+    StatsCollector const* GetCollector() const { return collector_.get(); }
+    float const* GetStatWeights() const { return stats_weights_; }
 
     private:
     void GenerateWeights(Player* player);
@@ -45,6 +49,8 @@ public:
 
     void CalculateRandomProperty(int32 randomPropertyId, uint32 itemId);
     void CalculateItemSetMod(Player* player, ItemTemplate const* proto);
+    void CollectItemSetBonus(Player* player, ItemTemplate const* proto, int32 slot,
+                             std::array<float, STATS_TYPE_MAX>& setBonusStats);
     void CalculateSocketBonus(Player* player, ItemTemplate const* proto);
 
     void CalculateItemTypePenalty(ItemTemplate const* proto);
@@ -54,6 +60,7 @@ public:
 
     void ApplyOverflowPenalty(Player* player);
     void ApplyWeightFinetune(Player* player);
+    void ApplyRacialWeaponBonus(ItemTemplate const* proto);
 
 private:
     Player* player_;
@@ -63,9 +70,10 @@ private:
     uint8 cls;
     uint8 lvl;
     int tab;
+    bool healSpec_;
+    bool casterSpec_;
     bool enable_overflow_penalty_;
     bool enable_item_set_bonus_;
-    bool enable_quality_blend_;
 
     float weight_;
     float stats_weights_[STATS_TYPE_MAX];

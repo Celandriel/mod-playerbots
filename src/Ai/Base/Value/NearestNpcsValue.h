@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_NEARESTNPCSVALUE_H
@@ -14,7 +15,7 @@ class PlayerbotAI;
 class NearestNpcsValue : public NearestUnitsValue
 {
 public:
-    NearestNpcsValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.sightDistance)
+    NearestNpcsValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.SightDistance)
         : NearestUnitsValue(botAI, "nearest npcs", range)
     {
     }
@@ -27,7 +28,7 @@ protected:
 class NearestHostileNpcsValue : public NearestUnitsValue
 {
 public:
-    NearestHostileNpcsValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.sightDistance)
+    NearestHostileNpcsValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.SightDistance)
         : NearestUnitsValue(botAI, "nearest hostile npcs", range)
     {
     }
@@ -40,7 +41,7 @@ protected:
 class NearestVehiclesValue : public NearestUnitsValue
 {
 public:
-    NearestVehiclesValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.sightDistance)
+    NearestVehiclesValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.SightDistance)
         : NearestUnitsValue(botAI, "nearest vehicles", range)
     {
     }
@@ -53,7 +54,7 @@ protected:
 class NearestTriggersValue : public NearestUnitsValue
 {
 public:
-    NearestTriggersValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.sightDistance)
+    NearestTriggersValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.SightDistance)
         : NearestUnitsValue(botAI, "nearest triggers", range)
     {
     }

@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_RANGETRIGGERS_H
@@ -78,7 +79,7 @@ class EnemyOutOfMeleeTrigger : public OutOfRangeTrigger
 {
 public:
     EnemyOutOfMeleeTrigger(PlayerbotAI* botAI)
-        : OutOfRangeTrigger(botAI, "enemy out of melee range", sPlayerbotAIConfig.meleeDistance)
+        : OutOfRangeTrigger(botAI, "enemy out of melee range", sPlayerbotAIConfig.MeleeDistance)
     {
     }
 
@@ -124,7 +125,7 @@ public:
 class TooCloseToCreatureTrigger : public Trigger
 {
 public:
-    TooCloseToCreatureTrigger(PlayerbotAI* ai) : Trigger(ai, "too close to creature trigger") {}
+    TooCloseToCreatureTrigger(PlayerbotAI* botAI) : Trigger(botAI, "too close to creature trigger") {}
 
     bool TooCloseToCreature(uint32 creatureId, float range, bool alive = true);
 };
@@ -132,7 +133,7 @@ public:
 class TooCloseToPlayerWithDebuffTrigger : public Trigger
 {
 public:
-    TooCloseToPlayerWithDebuffTrigger(PlayerbotAI* ai) : Trigger(ai, "too cloose to player with debuff trigger") {}
+    TooCloseToPlayerWithDebuffTrigger(PlayerbotAI* botAI) : Trigger(botAI, "too cloose to player with debuff trigger") {}
 
     bool TooCloseToPlayerWithDebuff(uint32 spellId, float range);
 };
@@ -140,7 +141,7 @@ public:
 class TooFarFromPlayerWithAuraTrigger : public Trigger
 {
 public:
-    TooFarFromPlayerWithAuraTrigger(PlayerbotAI* ai) : Trigger(ai, "too far from player with aura trigger") {}
+    TooFarFromPlayerWithAuraTrigger(PlayerbotAI* botAI) : Trigger(botAI, "too far from player with aura trigger") {}
 
     bool TooFarFromPlayerWithAura(uint32 spellId, float range, bool selfInclude = false);
 };

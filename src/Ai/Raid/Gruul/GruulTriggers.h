@@ -1,110 +1,214 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_GRUULTRIGGERS_H
 #define PLAYERBOTS_GRUULTRIGGERS_H
 
+#include "EncounterHelpers.h"
+#include "GruulHelpers.h"
 #include "Trigger.h"
+#include <string>
 
-class HighKingMaulgarBossEngagedByMainTankTrigger : public Trigger
+// Shared
+
+class GruulsLairEncounterTrigger : public Trigger
 {
 public:
-    HighKingMaulgarBossEngagedByMainTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar engaged by main tank") {}
+    GruulsLairEncounterTrigger(
+        PlayerbotAI* botAI, std::string const& name, GruulHelpers::GruulBosses boss)
+        : Trigger(botAI, name), _boss(boss) {}
+
+    bool IsActive() final
+    {
+        return EncounterHelpers::IsBossInProgress(
+            bot, GruulHelpers::GRUUL_MAP_ID, GruulHelpers::Id(_boss)) && IsActiveInEncounter();
+    }
+
+protected:
+    virtual bool IsActiveInEncounter() = 0;
+    Unit* GetEncounterBoss() { return GruulHelpers::GetGruulsLairBoss(bot, _boss); }
+
+private:
+    GruulHelpers::GruulBosses const _boss;
+};
+
+class GruulsLairNoEncounterInProgressTrigger : public Trigger
+{
+public:
+    GruulsLairNoEncounterInProgressTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "gruul's lair no encounter in progress", 1000) {}
     bool IsActive() override;
 };
 
-class HighKingMaulgarOlmEngagedByFirstAssistTankTrigger : public Trigger
+class GruulsLairClassRolesShouldBeAssignedTrigger : public Trigger
 {
 public:
-    HighKingMaulgarOlmEngagedByFirstAssistTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar olm engaged by first assist tank") {}
+    GruulsLairClassRolesShouldBeAssignedTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "gruul's lair class roles should be assigned", 1000) {}
     bool IsActive() override;
 };
 
-class HighKingMaulgarBlindeyeEngagedBySecondAssistTankTrigger : public Trigger
+// High King Maulgar <Lord of the Ogres>
+
+class HighKingMaulgarThreeOgresNeedMeleeTanksTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarBlindeyeEngagedBySecondAssistTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar blindeye engaged by second assist tank") {}
-    bool IsActive() override;
+    HighKingMaulgarThreeOgresNeedMeleeTanksTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar three ogres need melee tanks",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarKroshEngagedByMageTankTrigger : public Trigger
+class HighKingMaulgarKroshNeedsMageTankTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarKroshEngagedByMageTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar krosh engaged by mage tank") {}
-    bool IsActive() override;
+    HighKingMaulgarKroshNeedsMageTankTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar krosh needs mage tank",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarKigglerEngagedByMoonkinTankTrigger : public Trigger
+class HighKingMaulgarKigglerNeedsMoonkinTankTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarKigglerEngagedByMoonkinTankTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar kiggler engaged by moonkin tank") {}
-    bool IsActive() override;
+    HighKingMaulgarKigglerNeedsMoonkinTankTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar kiggler needs moonkin tank",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarDeterminingKillOrderTrigger : public Trigger
+class HighKingMaulgarShouldAssignDpsPriorityTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarDeterminingKillOrderTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar determining kill order") {}
-    bool IsActive() override;
+    HighKingMaulgarShouldAssignDpsPriorityTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar should assign dps priority",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarBossChannelingWhirlwindTrigger : public Trigger
+class HighKingMaulgarChannelingWhirlwindTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarBossChannelingWhirlwindTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar boss channeling whirlwind") {}
-    bool IsActive() override;
+    HighKingMaulgarChannelingWhirlwindTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar channeling whirlwind",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarKroshCastsBlastWaveTrigger : public Trigger
+class HighKingMaulgarShouldStandBackFromKroshTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarKroshCastsBlastWaveTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar krosh casts blast wave") {}
-    bool IsActive() override;
+    HighKingMaulgarShouldStandBackFromKroshTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar should stand back from krosh",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarWildFelStalkerSpawnedTrigger : public Trigger
+class HighKingMaulgarWildFelStalkerSpawnedTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarWildFelStalkerSpawnedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar wild fel stalker spawned") {}
-    bool IsActive() override;
+    HighKingMaulgarWildFelStalkerSpawnedTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar wild fel stalker spawned",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class HighKingMaulgarPullingOgreCouncilTrigger : public Trigger
+class HighKingMaulgarHunterShouldMisdirectTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    HighKingMaulgarPullingOgreCouncilTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "high king maulgar pulling ogre council") {}
-    bool IsActive() override;
+    HighKingMaulgarHunterShouldMisdirectTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar hunter should misdirect",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class GruulTheDragonkillerBossEngagedByTanksTrigger : public Trigger
+class HighKingMaulgarPetShouldSwitchTargetTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    GruulTheDragonkillerBossEngagedByTanksTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "gruul the dragonkiller boss engaged by tanks") {}
-    bool IsActive() override;
+    HighKingMaulgarPetShouldSwitchTargetTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "high king maulgar pet should switch target",
+            GruulHelpers::GruulBosses::DATA_HIGH_KING_MAULGAR) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class GruulTheDragonkillerBossEngagedByRangedTrigger : public Trigger
+// Gruul the Dragonkiller
+
+class GruulTheDragonkillerShouldBeTankedTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    GruulTheDragonkillerBossEngagedByRangedTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "gruul the dragonkiller boss engaged by ranged") {}
-    bool IsActive() override;
+    GruulTheDragonkillerShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "gruul the dragonkiller should be tanked",
+            GruulHelpers::GruulBosses::DATA_GRUUL_THE_DRAGONKILLER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class GruulTheDragonkillerIncomingShatterTrigger : public Trigger
+class GruulTheDragonkillerRangedShouldSpreadTrigger : public GruulsLairEncounterTrigger
 {
 public:
-    GruulTheDragonkillerIncomingShatterTrigger(
-        PlayerbotAI* botAI) : Trigger(botAI, "gruul the dragonkiller incoming shatter") {}
-    bool IsActive() override;
+    GruulTheDragonkillerRangedShouldSpreadTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "gruul the dragonkiller ranged should spread",
+            GruulHelpers::GruulBosses::DATA_GRUUL_THE_DRAGONKILLER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class GruulTheDragonkillerBotInCaveInTrigger : public GruulsLairEncounterTrigger
+{
+public:
+    GruulTheDragonkillerBotInCaveInTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "gruul the dragonkiller bot in cave in",
+            GruulHelpers::GruulBosses::DATA_GRUUL_THE_DRAGONKILLER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class GruulTheDragonkillerIncomingShatterTrigger : public GruulsLairEncounterTrigger
+{
+public:
+    GruulTheDragonkillerIncomingShatterTrigger(PlayerbotAI* botAI)
+        : GruulsLairEncounterTrigger(
+            botAI, "gruul the dragonkiller incoming shatter",
+            GruulHelpers::GruulBosses::DATA_GRUUL_THE_DRAGONKILLER) {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
 #endif

@@ -1,13 +1,13 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "AvailableLootValue.h"
 
 #include "LootObjectStack.h"
 #include "Playerbots.h"
-#include "ServerFacade.h"
 
 AvailableLootValue::AvailableLootValue(PlayerbotAI* botAI, std::string const name)
     : ManualSetValue<LootObjectStack*>(botAI, nullptr, name)
@@ -22,9 +22,22 @@ LootTargetValue::LootTargetValue(PlayerbotAI* botAI, std::string const name)
 {
 }
 
+bool CanLootValue::Get()
+{
+    ObjectGuid const guid = AI_VALUE(LootObject, "loot target").guid;
+    if (guid != _lootGuid)
+    {
+        _lootGuid = guid;
+        Reset();
+    }
+
+    return BoolCalculatedValue::Get();
+}
+
 bool CanLootValue::Calculate()
 {
     LootObject loot = AI_VALUE(LootObject, "loot target");
-    return !loot.IsEmpty() && loot.GetWorldObject(bot) && loot.IsLootPossible(bot) &&
-           ServerFacade::instance().IsDistanceLessOrEqualThan(AI_VALUE2(float, "distance", "loot target"), INTERACTION_DISTANCE - 2);
+    LootObjectStack* availableLoot = AI_VALUE(LootObjectStack*, "available loot");
+    return !loot.IsEmpty() && availableLoot->CanAttemptLoot(loot.guid) && loot.IsAtInteractDistance(bot) &&
+           loot.IsLootPossible(bot);
 }

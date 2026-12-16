@@ -1,3 +1,9 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_UKMULTIPLIERS_H
 #define PLAYERBOTS_UKMULTIPLIERS_H
 
@@ -5,29 +11,23 @@
 
 class PrinceKelesethMultiplier : public Multiplier
 {
-    public:
-        PrinceKelesethMultiplier(PlayerbotAI* ai) : Multiplier(ai, "prince keleseth") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    PrinceKelesethMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "prince keleseth") {}
+    float GetValue(Action* action) override;
 };
 
 class SkarvaldAndDalronnMultiplier : public Multiplier
 {
-    public:
-        SkarvaldAndDalronnMultiplier(PlayerbotAI* ai) : Multiplier(ai, "skarvald and dalronn") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    SkarvaldAndDalronnMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "skarvald and dalronn") {}
+    float GetValue(Action* action) override;
 };
 
 class IngvarThePlundererMultiplier : public Multiplier
 {
-    public:
-        IngvarThePlundererMultiplier(PlayerbotAI* ai) : Multiplier(ai, "ingvar the plunderer") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    IngvarThePlundererMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ingvar the plunderer") {}
+    float GetValue(Action* action) override;
 };
 
 #endif

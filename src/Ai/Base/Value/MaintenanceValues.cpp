@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "MaintenanceValues.h"
@@ -8,10 +9,10 @@
 #include <unordered_set>
 
 #include "Bag.h"
+#include "BotAHUtil.h"
 #include "BudgetValues.h"
 #include "ItemUsageValue.h"
 #include "PlayerbotAIConfig.h"
-#include "BotAHUtil.h"
 #include "Playerbots.h"
 
 bool CanMoveAroundValue::Calculate()
@@ -45,10 +46,6 @@ bool ShouldSellValue::Calculate() { return AI_VALUE(uint8, "bag space") > 60; }
 
 bool CanSellValue::Calculate()
 {
-    uint32 ahCount = AI_VALUE(AhListMap&, "ah sell list").size();
-    if (ahCount > 0)
-        return true;
-
     return AI_VALUE2(uint32, "item count", "usage " + std::to_string(ITEM_USAGE_VENDOR)) > 1;
 }
 
@@ -121,7 +118,7 @@ AhListMap& AhSellListValue::Get()
 
 void AhSellListValue::CheckInventory()
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
     {
         _data.clear();
         return;
@@ -174,7 +171,7 @@ void AhSellListValue::CheckInventory()
 
 bool ShouldAHSellValue::Calculate()
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     return !AI_VALUE(AhListMap&, "ah sell list").empty();
@@ -201,7 +198,7 @@ AhListMap& AhBuyListValue::Get()
 
 void AhBuyListValue::CheckEquipment()
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
     {
         _data.clear();
         return;
@@ -230,7 +227,7 @@ void AhBuyListValue::CheckEquipment()
 
 bool ShouldAHBuyValue::Calculate()
 {
-    if (!sPlayerbotAIConfig.enableAuctionHouseBotting)
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
     if (AI_VALUE(bool, "should repair"))

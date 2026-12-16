@@ -1,12 +1,13 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "DpsTargetValue.h"
-
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
+#include "Strategy.h"
 
 class FindMaxThreatGapTargetStrategy : public FindTargetStrategy
 {
@@ -105,8 +106,8 @@ public:
     {
         float time = unit->GetHealth() / dps_;
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         if (time >= 5 && time <= 30)
@@ -181,8 +182,8 @@ public:
     int32_t GetIntervalLevel(Unit* unit)
     {
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         return level;
@@ -257,8 +258,8 @@ public:
     int32_t GetIntervalLevel(Unit* unit)
     {
         float dis = unit->GetDistance(botAI->GetBot());
-        float attackRange =
-            botAI->IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.spellDistance : sPlayerbotAIConfig.meleeDistance;
+        float attackRange = PlayerbotAI::IsRanged(botAI->GetBot()) ? sPlayerbotAIConfig.SpellDistance
+                                                                   : sPlayerbotAIConfig.MeleeDistance;
         attackRange += 5.0f;
         int level = dis < attackRange ? 10 : 0;
         return level;
@@ -271,29 +272,30 @@ protected:
 
 Unit* DpsTargetValue::Calculate()
 {
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     Unit* rti = RtiTargetValue::Calculate();
-    if (rti)
+    if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
 
     float dps = AI_VALUE(float, "estimated group dps");
 
     if (botAI->GetNearGroupMemberCount() > 3)
     {
-        if (botAI->IsCaster(bot))
+        if (PlayerbotAI::IsCaster(bot))
         {
             // Caster find target strategy avoids casting spells on enemies
             // with too low health to ensure the effectiveness of casting
             CasterFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy);
+            return TargetValue::FindTarget(&strategy, exclusions);
         }
-        else if (botAI->IsCombo(bot))
+        else if (PlayerbotAI::IsCombo(bot))
         {
             ComboFindTargetSmartStrategy strategy(botAI, dps);
-            return TargetValue::FindTarget(&strategy);
+            return TargetValue::FindTarget(&strategy, exclusions);
         }
     }
     GeneralFindTargetSmartStrategy strategy(botAI, dps);
-    return TargetValue::FindTarget(&strategy);
+    return TargetValue::FindTarget(&strategy, exclusions);
 }
 
 class FindMaxHpTargetStrategy : public FindTargetStrategy
@@ -320,10 +322,11 @@ protected:
 
 Unit* DpsAoeTargetValue::Calculate()
 {
+    GuidSet const exclusions = GatherStrategyTargetExclusions(botAI, TargetValueExclusionType::DpsTarget);
     Unit* rti = RtiTargetValue::Calculate();
-    if (rti)
+    if (rti && exclusions.find(rti->GetGUID()) == exclusions.end())
         return rti;
 
     FindMaxHpTargetStrategy strategy(botAI);
-    return TargetValue::FindTarget(&strategy);
+    return TargetValue::FindTarget(&strategy, exclusions);
 }

@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_GENERICWARLOCKNONCOMBATSTRATEGY_H
@@ -22,7 +23,7 @@ public:
 class SummonImpStrategy : public NonCombatStrategy
 {
 public:
-    SummonImpStrategy(PlayerbotAI* ai);
+    SummonImpStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "imp"; }
 
 public:
@@ -32,7 +33,7 @@ public:
 class SummonVoidwalkerStrategy : public NonCombatStrategy
 {
 public:
-    SummonVoidwalkerStrategy(PlayerbotAI* ai);
+    SummonVoidwalkerStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "voidwalker"; }
 
 public:
@@ -42,7 +43,7 @@ public:
 class SummonSuccubusStrategy : public NonCombatStrategy
 {
 public:
-    SummonSuccubusStrategy(PlayerbotAI* ai);
+    SummonSuccubusStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "succubus"; }
 
 public:
@@ -52,7 +53,7 @@ public:
 class SummonFelhunterStrategy : public NonCombatStrategy
 {
 public:
-    SummonFelhunterStrategy(PlayerbotAI* ai);
+    SummonFelhunterStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "felhunter"; }
 
 public:
@@ -62,7 +63,7 @@ public:
 class SummonFelguardStrategy : public NonCombatStrategy
 {
 public:
-    SummonFelguardStrategy(PlayerbotAI* ai);
+    SummonFelguardStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "felguard"; }
 
 public:
@@ -72,7 +73,7 @@ public:
 class SoulstoneSelfStrategy : public NonCombatStrategy
 {
 public:
-    SoulstoneSelfStrategy(PlayerbotAI* ai);
+    SoulstoneSelfStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "ss self"; }
 
 public:
@@ -82,7 +83,7 @@ public:
 class SoulstoneMasterStrategy : public NonCombatStrategy
 {
 public:
-    SoulstoneMasterStrategy(PlayerbotAI* ai);
+    SoulstoneMasterStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "ss master"; }
 
 public:
@@ -92,7 +93,7 @@ public:
 class SoulstoneTankStrategy : public NonCombatStrategy
 {
 public:
-    SoulstoneTankStrategy(PlayerbotAI* ai);
+    SoulstoneTankStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "ss tank"; }
 
 public:
@@ -102,7 +103,7 @@ public:
 class SoulstoneHealerStrategy : public NonCombatStrategy
 {
 public:
-    SoulstoneHealerStrategy(PlayerbotAI* ai);
+    SoulstoneHealerStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "ss healer"; }
 
 public:
@@ -112,7 +113,7 @@ public:
 class UseSpellstoneStrategy : public NonCombatStrategy
 {
 public:
-    UseSpellstoneStrategy(PlayerbotAI* ai);
+    UseSpellstoneStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "spellstone"; }
 
 public:
@@ -122,7 +123,7 @@ public:
 class UseFirestoneStrategy : public NonCombatStrategy
 {
 public:
-    UseFirestoneStrategy(PlayerbotAI* ai);
+    UseFirestoneStrategy(PlayerbotAI* botAI);
     virtual std::string const getName() override { return "firestone"; }
 
 public:

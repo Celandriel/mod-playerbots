@@ -1,13 +1,19 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "ShamanActions.h"
-#include "TotemsShamanStrategy.h"
-#include "Playerbots.h"
-#include "PlayerbotAI.h"
 #include "Action.h"
+#include "AttackersValue.h"
+#include "CellImpl.h"
+#include "GridNotifiers.h"
+#include "GridNotifiersImpl.h"
+#include "PlayerbotAI.h"
+#include "Playerbots.h"
+#include "TotemsShamanStrategy.h"
+#include <list>
 
 bool CastTotemAction::isUseful()
 {
@@ -48,6 +54,32 @@ bool CastCleansingTotemAction::isUseful()
 bool CastStoneclawTotemAction::isUseful()
 {
     return !bot->GetGroup();
+}
+
+bool CastThunderstormAction::isUseful()
+{
+    if (!CastSpellAction::isUseful())
+        return false;
+
+    if (!IsBlocked(bot, SPELL_GLYPH_OF_THUNDERSTORM))
+        return true;
+
+    uint32 const spellId = AI_VALUE2(uint32, "spell id", spell);
+    if (!spellId || bot->GetSpellHistory()->HasCooldown(spellId))
+        return false;
+
+    // With nothing in the 10 yard blast there is nothing to knock away, and the spell still gives its mana back.
+    constexpr float blastRadius = 10.0f;
+    std::list<Unit*> units;
+    Acore::AnyUnfriendlyUnitInObjectRangeCheck check(bot, bot, blastRadius);
+    Acore::UnitListSearcher<Acore::AnyUnfriendlyUnitInObjectRangeCheck> searcher(bot, units, check);
+    Cell::VisitObjects(bot, searcher, blastRadius);
+    for (Unit* unit : units)
+    {
+        if (AttackersValue::IsPossibleTarget(unit, bot, blastRadius))
+            return false;
+    }
+    return true;
 }
 
 // Will only cast Lava Burst if Flame Shock is on the target
@@ -107,7 +139,7 @@ bool SetTotemAction::Execute(Event /*event*/)
     if (!totemSpell)
         return false;
 
-    if (const ActionButton* button = bot->GetActionButton(actionButtonId);
+    if (ActionButton const* button = bot->GetActionButton(actionButtonId);
         button && button->GetType() == ACTION_BUTTON_SPELL &&
         button->GetAction() == totemSpell)
     {

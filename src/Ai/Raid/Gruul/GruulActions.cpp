@@ -1,306 +1,246 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "GruulActions.h"
+#include "EncounterHelpers.h"
 #include "GruulHelpers.h"
-#include "CreatureAI.h"
 #include "Playerbots.h"
-#include "RaidBossHelpers.h"
-#include "Unit.h"
+#include "RtiTargetValue.h"
+#include <algorithm>
+#include <cmath>
+#include <iterator>
+#include <vector>
 
-using namespace GruulsLairHelpers;
+using namespace GruulHelpers;
+using namespace EncounterHelpers;
 
-// High King Maulgar Actions
+// Shared
 
-// Main tank on Maulgar
-bool HighKingMaulgarMainTankAttackMaulgarAction::Execute(Event /*event*/)
+bool GruulsLairResetEncounterStatesAction::Execute(Event /*event*/)
 {
-    Unit* maulgar = AI_VALUE2(Unit*, "find target", "high king maulgar");
-    if (!maulgar)
-        return false;
+    bool reset = false;
 
-    MarkTargetWithSquare(bot, maulgar);
-    SetRtiTarget(botAI, "square", maulgar);
-
-    if (AI_VALUE(Unit*, "current target") != maulgar)
-        return Attack(maulgar);
-
-    if (maulgar->GetVictim() == bot)
+    Action* action = context->GetAction("gruul the dragonkiller spread ranged");
+    if (action &&
+        static_cast<GruulTheDragonkillerSpreadRangedAction*>(action)->ResetInitialPosition())
     {
-        const Position& position = MAULGAR_TANK_POSITION;
-        const float distToPosition =
-            bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY());
-
-        if (distToPosition > 3.0f)
-        {
-            const float dX = position.GetPositionX() - bot->GetPositionX();
-            const float dY = position.GetPositionY() - bot->GetPositionY();
-            const float moveDist = std::min(5.0f, distToPosition);
-            const float moveX = bot->GetPositionX() + (dX / distToPosition) * moveDist;
-            const float moveY = bot->GetPositionY() + (dY / distToPosition) * moveDist;
-
-            return MoveTo(GRUULS_LAIR_MAP_ID, moveX, moveY, position.GetPositionZ(), false, false,
-                          false, false, MovementPriority::MOVEMENT_COMBAT, true, true);
-        }
+        reset = true;
     }
 
-    return false;
-}
-
-// First offtank on Olm
-bool HighKingMaulgarFirstAssistTankAttackOlmAction::Execute(Event /*event*/)
-{
-    Unit* olm = AI_VALUE2(Unit*, "find target", "olm the summoner");
-    if (!olm)
-        return false;
-
-    MarkTargetWithCircle(bot, olm);
-    SetRtiTarget(botAI, "circle", olm);
-
-    if (AI_VALUE(Unit*, "current target") != olm)
-        return Attack(olm);
-
-    if (olm->GetVictim() == bot)
+    if (IsMechanicTrackerBot(bot, GRUUL_MAP_ID))
     {
-        const Position& position = OLM_TANK_POSITION;
-        const float distToPosition =
-            bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY());
-
-        if (distToPosition > 3.0f)
-        {
-            const float dX = position.GetPositionX() - bot->GetPositionX();
-            const float dY = position.GetPositionY() - bot->GetPositionY();
-            const float moveDist = std::min(5.0f, distToPosition);
-            const float moveX = bot->GetPositionX() + (dX / distToPosition) * moveDist;
-            const float moveY = bot->GetPositionY() + (dY / distToPosition) * moveDist;
-
-            return MoveTo(GRUULS_LAIR_MAP_ID, moveX, moveY, position.GetPositionZ(), false, false,
-                          false, false, MovementPriority::MOVEMENT_COMBAT, true, true);
-        }
+        reset |= ClearStrategyTargetIcon(bot, RtiTargetValue::skullIndex, {
+            Id(GruulNpcs::NPC_BLINDEYE_THE_SEER),
+            Id(GruulNpcs::NPC_OLM_THE_SUMMONER),
+            Id(GruulNpcs::NPC_KIGGLER_THE_CRAZED),
+            Id(GruulNpcs::NPC_HIGH_KING_MAULGAR),
+        });
+        reset |= ClearStrategyTargetIcon(
+            bot, RtiTargetValue::crossIndex, { Id(GruulNpcs::NPC_KROSH_FIREHAND) });
+        GruulResetInstance(bot->GetInstanceId());
     }
 
-    return false;
+    return reset;
 }
 
-// Second offtank on Blindeye
-bool HighKingMaulgarSecondAssistTankAttackBlindeyeAction::Execute(Event /*event*/)
+bool GruulsLairAssignClassRolesAction::Execute(Event /*event*/)
 {
-    Unit* blindeye = AI_VALUE2(Unit*, "find target", "blindeye the seer");
-    if (!blindeye)
-        return false;
+    return UpdateGruulClassRoles(botAI);
+}
 
-    MarkTargetWithStar(bot, blindeye);
-    SetRtiTarget(botAI, "star", blindeye);
+// High King Maulgar <Lord of the Ogres>
 
-    if (AI_VALUE(Unit*, "current target") != blindeye)
-        return Attack(blindeye);
-
-    if (blindeye->GetVictim() == bot)
+bool HighKingMaulgarMeleeTanksPositionBossesAction::Execute(Event /*event*/)
+{
+    Unit* target = nullptr;
+    Position position;
+    if (IsMaulgarTank(bot))
     {
-        const Position& position = BLINDEYE_TANK_POSITION;
-        const float distToPosition =
-            bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY());
-
-        if (distToPosition > 3.0f)
-        {
-            const float dX = position.GetPositionX() - bot->GetPositionX();
-            const float dY = position.GetPositionY() - bot->GetPositionY();
-            const float moveDist = std::min(5.0f, distToPosition);
-            const float moveX = bot->GetPositionX() + (dX / distToPosition) * moveDist;
-            const float moveY = bot->GetPositionY() + (dY / distToPosition) * moveDist;
-
-            return MoveTo(GRUULS_LAIR_MAP_ID, moveX, moveY, position.GetPositionZ(), false, false,
-                          false, false, MovementPriority::MOVEMENT_COMBAT, true, true);
-        }
+        target = GetGruulsLairBoss(bot, GruulBosses::DATA_HIGH_KING_MAULGAR);
+        position = MAULGAR_TANK_POSITION;
+    }
+    else if (IsOlmTank(bot))
+    {
+        target = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
+        position = OLM_TANK_POSITION;
+    }
+    else if (IsBlindeyeTank(bot))
+    {
+        target = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
+        position = BLINDEYE_TANK_POSITION;
     }
 
-    return false;
+    if (!target)
+        return false;
+
+    if (AI_VALUE(Unit*, "current target") != target)
+        return Attack(target);
+
+    if (target->GetVictim() != bot || !bot->IsWithinMeleeRange(target))
+        return false;
+
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(bot, position, GRUUL_ARRIVAL_DISTANCE, target, moveX, moveY, backwards))
+        return false;
+
+    return MoveTo(
+        GRUUL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
 }
 
-// Mage with highest max HP on Krosh
 bool HighKingMaulgarMageTankAttackKroshAction::Execute(Event /*event*/)
 {
-    Unit* krosh = AI_VALUE2(Unit*, "find target", "krosh firehand");
+    Unit* krosh = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
     if (!krosh)
         return false;
 
-    MarkTargetWithTriangle(bot, krosh);
-    SetRtiTarget(botAI, "triangle", krosh);
+    if (AttackAndCast(krosh))
+        return true;
 
-    if (krosh->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_SPELL_SHIELD)) &&
-        botAI->CanCastSpell("spellsteal", krosh))
-    {
-        return botAI->CastSpell("spellsteal", krosh);
-    }
+    if (krosh->GetVictim() != bot)
+        return false;
 
-    if (!bot->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_SPELL_SHIELD)) &&
-        botAI->CanCastSpell("fire ward", bot))
+    return MoveToDesiredDistance(krosh);
+}
+
+bool HighKingMaulgarMageTankAttackKroshAction::AttackAndCast(Unit* krosh)
+{
+    constexpr uint32 spellsteal = Id(GruulSpells::SPELL_SPELLSTEAL);
+    if (krosh->HasAura(Id(GruulSpells::SPELL_SPELL_SHIELD)) &&
+        IsInSpellReach(bot, krosh, spellsteal) && botAI->CanCastSpell(spellsteal, krosh) &&
+        botAI->CastSpell(spellsteal, krosh))
     {
-        return botAI->CastSpell("fire ward", bot);
+        return true;
     }
 
     if (AI_VALUE(Unit*, "current target") != krosh)
         return Attack(krosh);
 
-    if (krosh->GetVictim() == bot)
-    {
-        const Position& position = KROSH_TANK_POSITION;
-        const float distanceKroshToPosition =
-            krosh->GetExactDist2d(position.GetPositionX(), position.GetPositionY());
-        constexpr float minDistance = 17.0f;
-        constexpr float maxDistance = 30.0f;
-
-        if (distanceKroshToPosition > minDistance && distanceKroshToPosition < maxDistance &&
-            bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY()) > 1.0f)
-        {
-            return MoveTo(GRUULS_LAIR_MAP_ID, position.GetPositionX(), position.GetPositionY(),
-                          position.GetPositionZ(), false, false, false, false,
-                          MovementPriority::MOVEMENT_COMBAT, true, false);
-        }
-        else
-        {
-            constexpr float safeDistance = 15.0f;
-            const float currentDistance = bot->GetDistance2d(krosh);
-
-            if (currentDistance < safeDistance)
-            {
-                botAI->InterruptSpell();
-                return MoveAway(krosh, safeDistance - currentDistance);
-            }
-        }
-    }
-
-    return false;
-}
-
-// Moonkin with highest max HP on Kiggler
-bool HighKingMaulgarMoonkinTankAttackKigglerAction::Execute(Event /*event*/)
-{
-    Unit* kiggler = AI_VALUE2(Unit*, "find target", "kiggler the crazed");
-    if (!kiggler)
+    if (bot->HasAura(Id(GruulSpells::SPELL_SPELL_SHIELD)))
         return false;
 
-    MarkTargetWithDiamond(bot, kiggler);
-    SetRtiTarget(botAI, "diamond", kiggler);
+    return botAI->CanCastSpell("fire ward", bot) && botAI->CastSpell("fire ward", bot);
+}
+
+// The mage tank uses its tank position only if Krosh can be tanked from there without Blast Wave
+// hitting the mage. Otherwise, the mage just stays out of Blast Wave.
+bool HighKingMaulgarMageTankAttackKroshAction::MoveToDesiredDistance(Unit* krosh)
+{
+    Position const& position = KROSH_TANK_POSITION;
+    float const distanceKroshToPosition = krosh->GetExactDist2d(position);
+    constexpr float minDistance = KROSH_BLAST_WAVE_CLEARANCE;
+    constexpr float maxDistance = 30.0f;
+
+    if (distanceKroshToPosition > minDistance && distanceKroshToPosition < maxDistance &&
+        bot->GetExactDist2d(position) > GRUUL_ARRIVAL_DISTANCE)
+    {
+        return MoveTo(
+            GRUUL_MAP_ID, position.GetPositionX(), position.GetPositionY(), position.GetPositionZ(),
+            false, false, false, false, MovementPriority::MOVEMENT_COMBAT, true, false);
+    }
+
+    float const currentDistance = bot->GetExactDist2d(krosh);
+    if (currentDistance >= KROSH_BLAST_WAVE_CLEARANCE)
+        return false;
+
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveAway(krosh, KROSH_BLAST_WAVE_CLEARANCE - currentDistance);
+}
+
+// The moonkin tank has no tank position, but Kiggler usually stays close to where he starts.
+bool HighKingMaulgarMoonkinTankAttackKigglerAction::Execute(Event /*event*/)
+{
+    Unit* kiggler = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
+    if (!kiggler)
+        return false;
 
     if (AI_VALUE(Unit*, "current target") != kiggler)
         return Attack(kiggler);
 
-    if (kiggler->GetVictim() == bot)
-    {
-        constexpr float safeDistance = 28.5f;
-        const float currentDistance = bot->GetDistance2d(kiggler);
+    if (kiggler->GetVictim() != bot)
+        return false;
 
-        if (currentDistance < safeDistance)
-        {
-            botAI->InterruptSpell();
-            return MoveAway(kiggler, safeDistance - currentDistance);
-        }
-    }
+    float const currentDistance = bot->GetExactDist2d(kiggler);
+    if (currentDistance >= KIGGLER_ARCANE_EXPLOSION_CLEARANCE)
+        return false;
 
-    return false;
+    return MoveAway(kiggler, KIGGLER_ARCANE_EXPLOSION_CLEARANCE - currentDistance);
 }
 
-bool HighKingMaulgarAssignDPSPriorityAction::Execute(Event /*event*/)
+// Kill order: (1) Blindeye, (2) Olm, (3) Krosh (ranged only), (4) Kiggler, and (5) Maulgar
+bool HighKingMaulgarAssignDpsPriorityAction::Execute(Event /*event*/)
 {
-    // Target priority 1: Blindeye
-    Unit* blindeye = AI_VALUE2(Unit*, "find target", "blindeye the seer");
-    if (blindeye)
+    Unit* target = nullptr;
+    Unit* krosh = nullptr;
+    if (Unit* blindeye = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER))
     {
-        MarkTargetWithStar(bot, blindeye);
-        SetRtiTarget(botAI, "star", blindeye);
+        target = blindeye;
+    }
+    else if (Unit* olm = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER))
+    {
+        target = olm;
+    }
+    else if (PlayerbotAI::IsRanged(bot) &&
+        (krosh = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND)))
+    {
+        target = krosh;
+    }
+    else if (Unit* kiggler = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED))
+    {
+        target = kiggler;
+    }
+    else if (Unit* maulgar = GetGruulsLairBoss(bot, GruulBosses::DATA_HIGH_KING_MAULGAR))
+    {
+        target = maulgar;
+    }
 
-        if (AI_VALUE(Unit*, "current target") != blindeye)
-            return Attack(blindeye);
-
+    if (!target)
         return false;
-    }
 
-    // Target priority 2: Olm
-    Unit* olm = AI_VALUE2(Unit*, "find target", "olm the summoner");
-    if (olm)
+    if (target == krosh)
     {
-        MarkTargetWithCircle(bot, olm);
-        SetRtiTarget(botAI, "circle", olm);
-
-        if (AI_VALUE(Unit*, "current target") != olm)
-            return Attack(olm);
-
-        return false;
+        if (MarkTargetWithCross(bot, target))
+            return true;
     }
-
-    // Target priority 3a: Krosh (ranged only)
-    Unit* krosh = AI_VALUE2(Unit*, "find target", "krosh firehand");
-    if (krosh && botAI->IsRanged(bot))
+    else if (MarkTargetWithSkull(bot, target))
     {
-        MarkTargetWithTriangle(bot, krosh);
-        SetRtiTarget(botAI, "triangle", krosh);
-
-        if (AI_VALUE(Unit*, "current target") != krosh)
-            return Attack(krosh);
-
-        return false;
+        return true;
     }
 
-    // Target priority 3b: Kiggler
-    Unit* kiggler = AI_VALUE2(Unit*, "find target", "kiggler the crazed");
-    if (kiggler)
-    {
-        MarkTargetWithDiamond(bot, kiggler);
-        SetRtiTarget(botAI, "diamond", kiggler);
-
-        if (AI_VALUE(Unit*, "current target") != kiggler)
-            return Attack(kiggler);
-
-        return false;
-    }
-
-    // Target priority 4: Maulgar
-    Unit* maulgar = AI_VALUE2(Unit*, "find target", "high king maulgar");
-    if (maulgar)
-    {
-        MarkTargetWithSquare(bot, maulgar);
-        SetRtiTarget(botAI, "square", maulgar);
-
-        if (AI_VALUE(Unit*, "current target") != maulgar)
-            return Attack(maulgar);
-    }
-
-    return false;
+    return AI_VALUE(Unit*, "current target") != target && Attack(target);
 }
 
 bool HighKingMaulgarRunAwayFromWhirlwindAction::Execute(Event /*event*/)
 {
-    Unit* maulgar = AI_VALUE2(Unit*, "find target", "high king maulgar");
+    Unit* maulgar = GetGruulsLairBoss(bot, GruulBosses::DATA_HIGH_KING_MAULGAR);
     if (!maulgar)
         return false;
 
-    constexpr float safeDistance = 8.0f;
-    const float currentDistance = bot->GetDistance2d(maulgar);
+    float const currentDistance = bot->GetExactDist2d(maulgar);
+    if (currentDistance >= MAULGAR_WHIRLWIND_CLEARANCE)
+        return false;
 
-    if (currentDistance < safeDistance)
-    {
-        botAI->InterruptSpell();
-        return MoveAway(maulgar, safeDistance - currentDistance);
-    }
-
-    return false;
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return MoveAway(maulgar, MAULGAR_WHIRLWIND_CLEARANCE - currentDistance);
 }
 
-bool HighKingMaulgarMoveAwayFromBlastNovaDangerAction::Execute(Event /*event*/)
+bool HighKingMaulgarBackAwayFromKroshAction::Execute(Event /*event*/)
 {
-    Unit* krosh = AI_VALUE2(Unit*, "find target", "krosh firehand");
+    Unit* krosh = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
     if (!krosh)
         return false;
 
-    constexpr float safeDistance = 20.0f;
-    constexpr uint32 minInterval = 1000;
-    const float currentDistance = bot->GetDistance2d(krosh);
+    float const currentDistance = bot->GetExactDist2d(krosh);
+    if (currentDistance >= KROSH_BLAST_WAVE_CLEARANCE)
+        return false;
 
-    if (currentDistance < safeDistance)
-    {
-        botAI->InterruptSpell();
-        return FleePosition(krosh->GetPosition(), safeDistance, minInterval);
-    }
-
-    return false;
+    bot->InterruptSpell(CURRENT_CHANNELED_SPELL);
+    return FleePosition(krosh->GetPosition(), KROSH_BLAST_WAVE_CLEARANCE);
 }
 
 bool HighKingMaulgarBanishFelStalkerAction::Execute(Event /*event*/)
@@ -309,58 +249,37 @@ bool HighKingMaulgarBanishFelStalkerAction::Execute(Event /*event*/)
     if (!group)
         return false;
 
-    std::vector<Unit*> felStalkers;
-    std::list<Creature*> creatureList;
-    constexpr float searchRadius = 50.0f;
-    bot->GetCreatureListWithEntryInGrid(
-        creatureList, static_cast<uint32>(GruulsLairNpcs::NPC_WILD_FEL_STALKER), searchRadius);
-
-    for (Creature* creature : creatureList)
-    {
-        if (creature && creature->IsAlive())
-            felStalkers.push_back(creature);
-    }
-
+    std::vector<Unit*> const felStalkers = GetWildFelStalkers(bot);
     std::vector<Player*> warlocks;
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member->IsAlive() && member->getClass() == CLASS_WARLOCK &&
-            GET_PLAYERBOT_AI(member))
+        if (member && member->IsAlive() && bot->IsInMap(member) &&
+            member->getClass() == CLASS_WARLOCK && GET_PLAYERBOT_AI(member))
         {
             warlocks.push_back(member);
         }
     }
 
-    int warlockIndex = -1;
-    for (size_t i = 0; i < warlocks.size(); ++i)
-    {
-        if (warlocks[i] == bot)
-        {
-            warlockIndex = static_cast<int>(i);
-            break;
-        }
-    }
+    auto const it = std::find(warlocks.begin(), warlocks.end(), bot);
+    if (it == warlocks.end())
+        return false;
 
-    const uint8 felStalkersSize = felStalkers.size();
+    size_t const warlockIndex = static_cast<size_t>(std::distance(warlocks.begin(), it));
+    if (warlockIndex >= felStalkers.size())
+        return false;
 
-    if (warlockIndex >= 0 && warlockIndex < felStalkersSize)
-    {
-        Unit* assignedFelStalker = felStalkers[warlockIndex];
-        if (!botAI->HasAura("banish", assignedFelStalker) &&
-            botAI->CanCastSpell("banish", assignedFelStalker))
-        {
-            return botAI->CastSpell("banish", assignedFelStalker);
-        }
-    }
+    Unit* assignedFelStalker = felStalkers[warlockIndex];
+    if (botAI->HasAura("banish", assignedFelStalker))
+        return false;
 
-    return false;
+    uint32 const banish = AI_VALUE2(uint32, "spell id", "banish");
+    return IsInSpellReach(bot, assignedFelStalker, banish) &&
+        botAI->CanCastSpell(banish, assignedFelStalker) &&
+        botAI->CastSpell(banish, assignedFelStalker);
 }
 
-// Hunter 1: Misdirect Blindeye to second offtank
-// Hunter 2: Misdirect Olm to first offtank
-// Hunter 3: Misdirect Kiggler to Moonkin tank
-// Hunter 4: Misdirect Krosh to Mage tank
+// Each hunter gets one ogre to misdirect, in this order: Blindeye, Olm, Kiggler, and Krosh.
 bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
 {
     Group* group = bot->GetGroup();
@@ -371,8 +290,8 @@ bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
     for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
     {
         Player* member = ref->GetSource();
-        if (member && member->IsAlive() && member->getClass() == CLASS_HUNTER &&
-            GET_PLAYERBOT_AI(member))
+        if (member && member->IsAlive() && bot->IsInMap(member) &&
+            member->getClass() == CLASS_HUNTER && GET_PLAYERBOT_AI(member))
         {
             hunters.push_back(member);
         }
@@ -393,195 +312,224 @@ bool HighKingMaulgarMisdirectOgresToTanksAction::Execute(Event /*event*/)
     if (hunterIndex == -1)
         return false;
 
-    Unit* ogreTarget = nullptr;
-    Player* tankTarget = nullptr;
+    Unit* ogre = nullptr;
+    Player* tank = nullptr;
     if (hunterIndex == 0)
     {
-        ogreTarget = AI_VALUE2(Unit*, "find target", "blindeye the seer");
-        tankTarget = GetGroupAssistTank(botAI, bot, 1);
+        ogre = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
+        tank = GetGroupAssistTank(bot, 1);
     }
     else if (hunterIndex == 1)
     {
-        ogreTarget = AI_VALUE2(Unit*, "find target", "olm the summoner");
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            if (Player* member = GetGroupAssistTank(botAI, bot, 0))
-            {
-                tankTarget = member;
-                break;
-            }
-        }
+        ogre = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
+        tank = GetGroupAssistTank(bot, 0);
     }
     else if (hunterIndex == 2)
     {
-        ogreTarget = AI_VALUE2(Unit*, "find target", "kiggler the crazed");
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            if (Player* member = GetKigglerMoonkinTank(bot))
-            {
-                tankTarget = member;
-                break;
-            }
-        }
+        ogre = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
+        tank = GetKigglerMoonkinTank(botAI);
     }
     else if (hunterIndex == 3)
     {
-        ogreTarget = AI_VALUE2(Unit*, "find target", "krosh firehand");
-        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
-        {
-            if (Player* member = GetKroshMageTank(bot))
-            {
-                tankTarget = member;
-                break;
-            }
-        }
+        ogre = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
+        tank = GetKroshMageTank(botAI);
     }
 
-    if (!ogreTarget || !tankTarget || !tankTarget->IsAlive())
+    if (!ogre || !tank || !tank->IsAlive())
         return false;
 
-    if (botAI->CanCastSpell("misdirection", tankTarget))
-        return botAI->CastSpell("misdirection", tankTarget);
-
-    if (bot->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_MISDIRECTION)) &&
-        botAI->CanCastSpell("steady shot", ogreTarget))
-    {
-        return botAI->CastSpell("steady shot", ogreTarget);
-    }
-
-    return false;
+    return MisdirectToTank(botAI, ogre, tank);
 }
 
-// Gruul the Dragonkiller Actions
+bool HighKingMaulgarCommandPetTargetAction::Execute(Event /*event*/)
+{
+    Guardian* pet = bot->GetGuardianPet();
+    if (!pet)
+        return false;
 
-// Position in center of the room
+    Unit* target = GetMaulgarPetTarget(bot, pet);
+    return target && CommandPetAttack(pet, target);
+}
+
+bool HighKingMaulgarAnnounceClassRolesAction::Execute(Event /*event*/)
+{
+    return UpdateMaulgarClassRoleAnnouncement(botAI);
+}
+
+bool HighKingMaulgarAnnounceClassRolesAction::isUseful()
+{
+    return IsMechanicTrackerBot(bot, GRUUL_MAP_ID);
+}
+
+// Gruul the Dragonkiller
+
 bool GruulTheDragonkillerTanksPositionBossAction::Execute(Event /*event*/)
 {
-    Unit* gruul = AI_VALUE2(Unit*, "find target", "gruul the dragonkiller");
+    Unit* gruul = GetGruulsLairBoss(bot, GruulBosses::DATA_GRUUL_THE_DRAGONKILLER);
     if (!gruul)
         return false;
 
     if (AI_VALUE(Unit*, "current target") != gruul)
         return Attack(gruul);
 
-    if (gruul->GetVictim() == bot)
-    {
-        const Position& position = GRUUL_TANK_POSITION;
-        const float distToPosition =
-            bot->GetExactDist2d(position.GetPositionX(), position.GetPositionY());
-
-        if (distToPosition > 3.0f)
-        {
-            const float dX = position.GetPositionX() - bot->GetPositionX();
-            const float dY = position.GetPositionY() - bot->GetPositionY();
-            const float moveDist = std::min(5.0f, distToPosition);
-            const float moveX = bot->GetPositionX() + (dX / distToPosition) * moveDist;
-            const float moveY = bot->GetPositionY() + (dY / distToPosition) * moveDist;
-
-            return MoveTo(GRUULS_LAIR_MAP_ID, moveX, moveY, position.GetPositionZ(), false, false,
-                          false, false, MovementPriority::MOVEMENT_COMBAT, true, true);
-        }
-    }
-
-    return false;
-}
-
-// Ranged will take initial positions around the middle of the room, 25-40 yards from center
-// Ranged should spread out 10 yards from each other
-bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
-{
-    Unit* gruul = AI_VALUE2(Unit*, "find target", "gruul the dragonkiller");
-    if (!gruul)
+    if (gruul->GetVictim() != bot || !bot->IsWithinMeleeRange(gruul))
         return false;
 
-    if (gruul->GetHealth() == gruul->GetMaxHealth())
-        _hasReachedInitialPosition = false;
+    Position const& position = GRUUL_TANKING_POSITION;
+    float const distToPosition = gruul->GetExactDist2d(position);
+    if (distToPosition <= GRUUL_BOSS_ARRIVAL_DISTANCE)
+        return false;
 
+    // Gruul stops this far from the tank, so the tank moves this far past the center to put him on
+    // it. Each Growth stack adds 1 yd to his reach.
+    float const leadDistance = CONTACT_DISTANCE + gruul->GetCombatReach() + bot->GetCombatReach();
+    float const ratio = leadDistance / distToPosition;
+    Position const destination(
+        position.GetPositionX() + (position.GetPositionX() - gruul->GetPositionX()) * ratio,
+        position.GetPositionY() + (position.GetPositionY() - gruul->GetPositionY()) * ratio,
+        bot->GetPositionZ());
+
+    float moveX;
+    float moveY;
+    bool backwards;
+    if (!GetStepToPosition(
+            bot, destination, GRUUL_ARRIVAL_DISTANCE, gruul, moveX, moveY, backwards))
+    {
+        return false;
+    }
+
+    return MoveTo(
+        GRUUL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+        MovementPriority::MOVEMENT_COMBAT, true, backwards);
+}
+
+bool GruulTheDragonkillerSpreadRangedAction::Execute(Event /*event*/)
+{
     Group* group = bot->GetGroup();
     if (!group)
         return false;
 
-    std::vector<Player*> members;
-    Player* closestMember = nullptr;
-    float closestDist = std::numeric_limits<float>::max();
-    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    Position const& position = GRUUL_TANKING_POSITION;
+
+    if (!_initialPosition)
     {
-        Player* member = ref->GetSource();
-        if (!member || !member->IsAlive())
-            continue;
-
-        members.push_back(member);
-
-        if (member != bot)
+        std::vector<Player*> members;
+        for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
         {
-            float dist = bot->GetExactDist2d(member);
-            if (dist < closestDist)
+            Player* member = ref->GetSource();
+            if (!member || !member->IsAlive() || !bot->IsInMap(member) ||
+                !GET_PLAYERBOT_AI(member) || !PlayerbotAI::IsRanged(member))
             {
-                closestDist = dist;
-                closestMember = member;
+                continue;
             }
+
+            members.push_back(member);
         }
-    }
 
-    const Position& position = GRUUL_TANK_POSITION;
+        if (members.empty())
+            return false;
 
-    if (_initialPosition.GetPositionX() == 0.0f && _initialPosition.GetPositionY() == 0.0f)
-    {
         auto it = std::find(members.begin(), members.end(), bot);
-        uint8 botIndex = (it != members.end()) ? std::distance(members.begin(), it) : 0;
-        uint8 count = members.size();
+        size_t const botIndex = (it != members.end()) ? std::distance(members.begin(), it) : 0;
 
         constexpr float minRadius = 25.0f;
         constexpr float maxRadius = 40.0f;
-        float angle = 2 * M_PI * botIndex / count;
-        float radius = minRadius + static_cast<float>(rand()) /
-                       static_cast<float>(RAND_MAX) * (maxRadius - minRadius);
-        float targetX = position.GetPositionX() + radius * cos(angle);
-        float targetY = position.GetPositionY() + radius * sin(angle);
+        float const angle = 2.0f * M_PI * botIndex / members.size();
+        float const radius = frand(minRadius, maxRadius);
+        float const targetX = position.GetPositionX() + radius * std::cos(angle);
+        float const targetY = position.GetPositionY() + radius * std::sin(angle);
 
         _initialPosition = Position(targetX, targetY, position.GetPositionZ());
     }
 
     if (!_hasReachedInitialPosition)
     {
-        const float distanceToTarget =
-            bot->GetExactDist2d(_initialPosition.GetPositionX(), _initialPosition.GetPositionY());
-        if (distanceToTarget > 2.0f)
+        float moveX;
+        float moveY;
+        bool backwards;
+        if (!GetStepToPosition(
+                bot, *_initialPosition, GRUUL_ARRIVAL_DISTANCE, nullptr, moveX, moveY, backwards))
         {
-            float destX = _initialPosition.GetPositionX();
-            float destY = _initialPosition.GetPositionY();
-            float destZ = _initialPosition.GetPositionZ();
-
-            if (!bot->GetMap()->CheckCollisionAndGetValidCoords(bot, bot->GetPositionX(),
-                bot->GetPositionY(), bot->GetPositionZ(), destX, destY, destZ))
-            {
-                return false;
-            }
-
-            return MoveTo(GRUULS_LAIR_MAP_ID, destX, destY, destZ, false, false, false,
-                          false, MovementPriority::MOVEMENT_COMBAT, true, false);
+            _hasReachedInitialPosition = true;
+            return false;
         }
 
-        _hasReachedInitialPosition = true;
-    }
-    else
-    {
-        constexpr float minSpreadDistance = 10.0f;
-        constexpr uint32 minInterval = 1000;
-        if (closestMember && closestDist < minSpreadDistance)
-            return FleePosition(closestMember->GetPosition(), minSpreadDistance, minInterval);
+        return MoveTo(
+            GRUUL_MAP_ID, moveX, moveY, bot->GetPositionZ(), false, false, false, false,
+            MovementPriority::MOVEMENT_COMBAT, true, backwards);
     }
 
-    return false;
+    constexpr float minSpreadDistance = 10.0f;
+    Player* nearestPlayer = GetNearestPlayerInRadius(bot, minSpreadDistance);
+    return nearestPlayer && FleePosition(nearestPlayer->GetPosition(), minSpreadDistance);
 }
 
-// Try to get away from other group members when Ground Slam is cast
+// Bots have their own Cave In avoidance because avoid aoe reacts only once a bot is already taking
+// damage. Further, avoid aoe forgets about hazards as soon as the bot is out of them.
+bool GruulTheDragonkillerGetOutOfCaveInAction::Execute(Event /*event*/)
+{
+    Position pool;
+    if (!GetNearestCaveInPosition(botAI, pool))
+        return false;
+
+    constexpr uint32 minInterval = 0;
+    return FleePosition(pool, CAVE_IN_RADIUS, minInterval);
+}
+
+// The bot moves away from all group members within the clearance at once, not just the nearest one.
+// Closer members have more effect on the direction it picks.
 bool GruulTheDragonkillerShatterSpreadAction::Execute(Event /*event*/)
 {
-    constexpr float safeDistance = 10.0f;
-    constexpr uint32 minInterval = 0;
-    if (Unit* nearestPlayer = GetNearestPlayerInRadius(bot, safeDistance))
-        return FleePosition(nearestPlayer->GetPosition(), safeDistance, minInterval);
+    constexpr MovementPriority priority = MovementPriority::MOVEMENT_COMBAT;
+    if (IsWaitingForLastMove(priority))
+        return false;
+
+    Group* group = bot->GetGroup();
+    if (!group)
+        return false;
+
+    float pushX = 0.0f;
+    float pushY = 0.0f;
+    for (GroupReference* ref = group->GetFirstMember(); ref; ref = ref->next())
+    {
+        Player* member = ref->GetSource();
+        if (!member || member == bot || !member->IsAlive() || !bot->IsInMap(member))
+            continue;
+
+        float const distance = bot->GetExactDist2d(member);
+        if (distance >= GRUUL_SHATTER_CLEARANCE)
+            continue;
+
+        float const weight = GRUUL_SHATTER_CLEARANCE - distance;
+        float const angle = member->GetAngle(bot);
+        pushX += weight * std::cos(angle);
+        pushY += weight * std::sin(angle);
+    }
+
+    if (pushX == 0.0f && pushY == 0.0f)
+        return false;
+
+    float const pushAngle = std::atan2(pushY, pushX);
+    constexpr float angleStep = static_cast<float>(M_PI) / 8.0f;
+    // If the push direction is blocked, try 22.5° steps to either side, alternating, out to 90°.
+    for (int const offset : { 0, 1, -1, 2, -2, 3, -3, 4, -4 })
+    {
+        float const angle = pushAngle + offset * angleStep;
+        Position const destination(
+            bot->GetPositionX() + std::cos(angle) * GRUUL_SHATTER_STEP_DISTANCE,
+            bot->GetPositionY() + std::sin(angle) * GRUUL_SHATTER_STEP_DISTANCE,
+            bot->GetPositionZ());
+
+        if (destination.GetPositionX() < GRUUL_ROOM_MIN_X ||
+            !CanMoveStraightTo(bot, destination))
+        {
+            continue;
+        }
+
+        return MoveTo(
+            GRUUL_MAP_ID, destination.GetPositionX(), destination.GetPositionY(),
+            bot->GetPositionZ(), false, false, false, false, priority, true, false);
+    }
 
     return false;
 }

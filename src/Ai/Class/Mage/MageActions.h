@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_MAGEACTIONS_H
@@ -302,11 +303,10 @@ public:
     CastFireBlastAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "fire blast") {}
 };
 
-class CastArcaneBlastAction : public CastBuffSpellAction
+class CastArcaneBlastAction : public CastSpellAction
 {
 public:
-    CastArcaneBlastAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "arcane blast") {}
-    std::string const GetTargetName() override { return "current target"; }
+    CastArcaneBlastAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "arcane blast") {}
 };
 
 class CastArcaneBarrageAction : public CastSpellAction
@@ -395,10 +395,13 @@ public:
     bool isUseful() override;
 };
 
-class CastBlastWaveAction : public CastSpellAction
+inline constexpr uint32 SPELL_GLYPH_OF_BLAST_WAVE = 62126;
+
+class CastBlastWaveAction : public CastKnockbackSpellAction
 {
 public:
-    CastBlastWaveAction(PlayerbotAI* botAI) : CastSpellAction(botAI, "blast wave") {}
+    CastBlastWaveAction(PlayerbotAI* botAI) :
+        CastKnockbackSpellAction(botAI, "blast wave", SPELL_GLYPH_OF_BLAST_WAVE) {}
     ActionThreatType getThreatType() override { return ActionThreatType::Aoe; }
     bool isUseful() override;
 };

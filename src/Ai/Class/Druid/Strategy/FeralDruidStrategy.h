@@ -1,11 +1,13 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_FERALDRUIDSTRATEGY_H
 #define PLAYERBOTS_FERALDRUIDSTRATEGY_H
 
+#include "Action.h"
 #include "GenericDruidStrategy.h"
 
 constexpr uint32 SPELL_CAT_FORM  = 768;
@@ -83,7 +85,7 @@ protected:
 
 public:
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
-    uint32 GetType() const override { return STRATEGY_TYPE_COMBAT | STRATEGY_TYPE_MELEE; }
+    uint32 GetType() const override { return STRATEGY_TYPE_MELEE; }
 };
 
 // Optional strategy — enabled by default for cat and bear.

@@ -1,322 +1,584 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_KARAACTIONS_H
 #define PLAYERBOTS_KARAACTIONS_H
 
 #include "Action.h"
 #include "AttackAction.h"
+#include "EncounterHelpers.h"
+#include "KaraHelpers.h"
 #include "MovementActions.h"
+#include <optional>
+#include <vector>
 
-class ManaWarpStunCreatureBeforeWarpBreachAction : public AttackAction
+// Shared
+
+class KarazhanResetEncounterStatesAction : public Action
 {
 public:
-    ManaWarpStunCreatureBeforeWarpBreachAction(
-        PlayerbotAI* botAI, std::string const name = "mana warp stun creature before warp breach") : AttackAction(botAI, name) {}
+    KarazhanResetEncounterStatesAction(PlayerbotAI* botAI)
+        : Action(botAI, "karazhan reset encounter states") {}
     bool Execute(Event event) override;
 };
 
-class AttumenTheHuntsmanMarkTargetAction : public AttackAction
+class KarazhanSetTremorTotemAction : public Action
 {
 public:
-    AttumenTheHuntsmanMarkTargetAction(
-        PlayerbotAI* botAI, std::string const name = "attumen the huntsman mark target") : AttackAction(botAI, name) {}
+    KarazhanSetTremorTotemAction(PlayerbotAI* botAI) : Action(botAI, "karazhan set tremor totem") {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 
-class AttumenTheHuntsmanSplitBossesAction : public AttackAction
+// Trash (Mana Warps)
+
+class ManaWarpCastStunSpellAction : public Action
 {
 public:
-    AttumenTheHuntsmanSplitBossesAction(
-        PlayerbotAI* botAI, std::string const name = "attumen the huntsman split bosses") : AttackAction(botAI, name) {}
+    ManaWarpCastStunSpellAction(PlayerbotAI* botAI) : Action(botAI, "mana warp cast stun spell") {}
+    bool Execute(Event event) override;
+};
+
+class ManaWarpStandByToStunAction : public MovementAction
+{
+public:
+    ManaWarpStandByToStunAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "mana warp stand by to stun") {}
+    bool Execute(Event event) override;
+};
+
+// Attumen the Huntsman
+
+class AttumenTheHuntsmanAssistTankPositionUnmountedAction : public AttackAction
+{
+public:
+    AttumenTheHuntsmanAssistTankPositionUnmountedAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "attumen the huntsman assist tank position unmounted") {}
+    bool Execute(Event event) override;
+};
+
+class AttumenTheHuntsmanAttackMidnightAction : public AttackAction
+{
+public:
+    AttumenTheHuntsmanAttackMidnightAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "attumen the huntsman attack midnight") {}
+    bool Execute(Event event) override;
+};
+
+class AttumenTheHuntsmanTankPositionMountedAction : public AttackAction
+{
+public:
+    AttumenTheHuntsmanTankPositionMountedAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "attumen the huntsman tank position mounted") {}
     bool Execute(Event event) override;
 };
 
 class AttumenTheHuntsmanStackBehindAction : public MovementAction
 {
 public:
-    AttumenTheHuntsmanStackBehindAction(
-        PlayerbotAI* botAI, std::string const name = "attumen the huntsman stack behind") : MovementAction(botAI, name) {}
+    AttumenTheHuntsmanStackBehindAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "attumen the huntsman stack behind") {}
+    bool Execute(Event event) override;
+};
+
+class AttumenTheHuntsmanStopAttackingAction : public Action
+{
+public:
+    AttumenTheHuntsmanStopAttackingAction(PlayerbotAI* botAI)
+        : Action(botAI, "attumen the huntsman stop attacking") {}
+    bool Execute(Event event) override;
+};
+
+class AttumenTheHuntsmanSelectTargetForHoldAction : public Action
+{
+public:
+    AttumenTheHuntsmanSelectTargetForHoldAction(PlayerbotAI* botAI)
+        : Action(botAI, "attumen the huntsman select target for hold") {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 
 class AttumenTheHuntsmanManageDpsTimerAction : public Action
 {
 public:
-    AttumenTheHuntsmanManageDpsTimerAction(
-        PlayerbotAI* botAI, std::string const name = "attumen the huntsman manage dps timer") : Action(botAI, name) {}
+    AttumenTheHuntsmanManageDpsTimerAction(PlayerbotAI* botAI)
+        : Action(botAI, "attumen the huntsman manage dps timer") {}
     bool Execute(Event event) override;
 };
 
-class MoroesMainTankAttackBossAction : public AttackAction
-{
-public:
-    MoroesMainTankAttackBossAction(
-        PlayerbotAI* botAI, std::string const name = "moroes main tank attack boss") : AttackAction(botAI, name) {}
-    bool Execute(Event event) override;
-};
+// Moroes <Tower Steward>
 
 class MoroesMarkTargetAction : public Action
 {
 public:
-    MoroesMarkTargetAction(
-        PlayerbotAI* botAI, std::string const name = "moroes mark target") : Action(botAI, name) {}
+    MoroesMarkTargetAction(PlayerbotAI* botAI) : Action(botAI, "moroes mark target") {}
     bool Execute(Event event) override;
 };
 
-class MaidenOfVirtueMoveBossToHealerAction : public AttackAction
+// Maiden of Virtue
+
+class MaidenOfVirtueTankPositionBossAction : public AttackAction
 {
 public:
-    MaidenOfVirtueMoveBossToHealerAction(
-        PlayerbotAI* botAI, std::string const name = "maiden of virtue move boss to healer") : AttackAction(botAI, name) {}
+    MaidenOfVirtueTankPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "maiden of virtue tank position boss") {}
     bool Execute(Event event) override;
 };
 
-class MaidenOfVirtuePositionRangedAction : public MovementAction
+class MaidenOfVirtueMoveBossToStunnedHealerAction : public MovementAction
 {
 public:
-    MaidenOfVirtuePositionRangedAction(
-        PlayerbotAI* botAI, std::string const name = "maiden of virtue position ranged") : MovementAction(botAI, name) {}
+    MaidenOfVirtueMoveBossToStunnedHealerAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "maiden of virtue move boss to stunned healer") {}
     bool Execute(Event event) override;
 };
 
-class BigBadWolfPositionBossAction : public AttackAction
+class MaidenOfVirtuePositionRangedBetweenPillarsAction : public MovementAction
 {
 public:
-    BigBadWolfPositionBossAction(
-        PlayerbotAI* botAI, std::string const name = "big bad wolf position boss") : AttackAction(botAI, name) {}
+    MaidenOfVirtuePositionRangedBetweenPillarsAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "maiden of virtue position ranged between pillars") {}
     bool Execute(Event event) override;
 };
 
-class BigBadWolfRunAwayFromBossAction : public MovementAction
+class MaidenOfVirtueSetGroundingTotemAction : public Action
 {
 public:
-    BigBadWolfRunAwayFromBossAction(
-        PlayerbotAI* botAI, std::string const name = "big bad wolf run away from boss") : MovementAction(botAI, name) {}
+    MaidenOfVirtueSetGroundingTotemAction(PlayerbotAI* botAI)
+        : Action(botAI, "maiden of virtue set grounding totem") {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 
-class RomuloAndJulianneMarkTargetAction : public Action
+// The Big Bad Wolf
+
+class BigBadWolfTankPositionBossAction : public AttackAction
 {
 public:
-    RomuloAndJulianneMarkTargetAction(
-        PlayerbotAI* botAI, std::string const name = "romulo and julianne mark target") : Action(botAI, name) {}
+    BigBadWolfTankPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "big bad wolf tank position boss") {}
     bool Execute(Event event) override;
 };
+
+class BigBadWolfRedHoodUseEscapeAbilityAction : public Action
+{
+public:
+    BigBadWolfRedHoodUseEscapeAbilityAction(PlayerbotAI* botAI)
+        : Action(botAI, "big bad wolf red hood use escape ability") {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
+class BigBadWolfRedHoodRunAwayAction : public MovementAction
+{
+public:
+    BigBadWolfRedHoodRunAwayAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "big bad wolf red hood run away") {}
+    bool Execute(Event event) override;
+    bool ResetRun()
+    {
+        _run = {};
+        return EncounterHelpers::ResetIfSet(_lastRunStepMs);
+    }
+
+private:
+    KaraHelpers::BigBadWolfRunPlan _run;
+    std::optional<uint32> _lastRunStepMs;
+};
+
+class BigBadWolfProtectRedHoodAction : public Action
+{
+public:
+    BigBadWolfProtectRedHoodAction(PlayerbotAI* botAI)
+        : Action(botAI, "big bad wolf protect red hood") {}
+    bool Execute(Event event) override;
+
+private:
+    bool CastOnTarget(uint32 spellId, Player* target);
+};
+
+// Romulo and Julianne
+
+class RomuloAndJulianneSkullHigherHealthAction : public Action
+{
+public:
+    RomuloAndJulianneSkullHigherHealthAction(PlayerbotAI* botAI)
+        : Action(botAI, "romulo and julianne skull higher health") {}
+    bool Execute(Event event) override;
+};
+
+class JulianneLeaveCombatForFakeDeathAction : public Action
+{
+public:
+    JulianneLeaveCombatForFakeDeathAction(PlayerbotAI* botAI)
+        : Action(botAI, "julianne leave combat for fake death") {}
+    bool Execute(Event event) override;
+};
+
+// The Wizard of Oz
 
 class WizardOfOzMarkTargetAction : public Action
 {
 public:
-    WizardOfOzMarkTargetAction(
-        PlayerbotAI* botAI, std::string const name = "wizard of oz mark target") : Action(botAI, name) {}
+    WizardOfOzMarkTargetAction(PlayerbotAI* botAI) : Action(botAI, "wizard of oz mark target") {}
     bool Execute(Event event) override;
 };
 
-class WizardOfOzScorchStrawmanAction : public Action
+class WizardOfOzCastScorchOnStrawmanAction : public MovementAction
 {
 public:
-    WizardOfOzScorchStrawmanAction(
-        PlayerbotAI* botAI, std::string const name = "wizard of oz scorch strawman") : Action(botAI, name) {}
+    WizardOfOzCastScorchOnStrawmanAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "wizard of oz cast scorch on strawman") {}
     bool Execute(Event event) override;
 };
+
+// The Curator
 
 class TheCuratorMarkAstralFlareAction : public Action
 {
 public:
-    TheCuratorMarkAstralFlareAction(
-        PlayerbotAI* botAI, std::string const name = "the curator mark astral flare") : Action(botAI, name) {}
+    TheCuratorMarkAstralFlareAction(PlayerbotAI* botAI)
+        : Action(botAI, "the curator mark astral flare") {}
     bool Execute(Event event) override;
 };
 
-class TheCuratorPositionBossAction : public AttackAction
+class TheCuratorTankPositionBossAction : public AttackAction
 {
 public:
-    TheCuratorPositionBossAction(
-        PlayerbotAI* botAI, std::string const name = "the curator position boss") : AttackAction(botAI, name) {}
+    TheCuratorTankPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "the curator tank position boss") {}
     bool Execute(Event event) override;
 };
 
 class TheCuratorSpreadRangedAction : public MovementAction
 {
 public:
-    TheCuratorSpreadRangedAction(
-        PlayerbotAI* botAI, std::string const name = "the curator spread ranged") : MovementAction(botAI, name) {}
+    TheCuratorSpreadRangedAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "the curator spread ranged") {}
     bool Execute(Event event) override;
 };
+
+// Terestian Illhoof
 
 class TerestianIllhoofMarkTargetAction : public Action
 {
 public:
-    TerestianIllhoofMarkTargetAction(
-        PlayerbotAI* botAI, std::string const name = "terestian illhoof mark target") : Action(botAI, name) {}
+    TerestianIllhoofMarkTargetAction(PlayerbotAI* botAI)
+        : Action(botAI, "terestian illhoof mark target") {}
     bool Execute(Event event) override;
 };
+
+// Shade of Aran
 
 class ShadeOfAranRunAwayFromArcaneExplosionAction : public MovementAction
 {
 public:
-    ShadeOfAranRunAwayFromArcaneExplosionAction(
-        PlayerbotAI* botAI, std::string const name = "shade of aran run away from arcane explosion") : MovementAction(botAI, name) {}
+    ShadeOfAranRunAwayFromArcaneExplosionAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "shade of aran run away from arcane explosion") {}
     bool Execute(Event event) override;
 };
 
-class ShadeOfAranStopMovingDuringFlameWreathAction : public MovementAction
+class ShadeOfAranMoveBehindBlizzardAction : public MovementAction
 {
 public:
-    ShadeOfAranStopMovingDuringFlameWreathAction(
-        PlayerbotAI* botAI, std::string const name = "shade of aran stop moving during flame wreath") : MovementAction(botAI, name) {}
+    ShadeOfAranMoveBehindBlizzardAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "shade of aran move behind blizzard") {}
     bool Execute(Event event) override;
 };
 
-class ShadeOfAranMarkConjuredElementalAction : public Action
+class ShadeOfAranStopMovingAction : public MovementAction
 {
 public:
-    ShadeOfAranMarkConjuredElementalAction(
-        PlayerbotAI* botAI, std::string const name = "shade of aran mark conjured elemental") : Action(botAI, name) {}
+    ShadeOfAranStopMovingAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "shade of aran stop moving") {}
+    bool Execute(Event event) override;
+};
+
+class ShadeOfAranMarkElementalAction : public Action
+{
+public:
+    ShadeOfAranMarkElementalAction(PlayerbotAI* botAI)
+        : Action(botAI, "shade of aran mark elemental") {}
     bool Execute(Event event) override;
 };
 
 class ShadeOfAranRangedMaintainDistanceAction : public MovementAction
 {
 public:
-    ShadeOfAranRangedMaintainDistanceAction(
-        PlayerbotAI* botAI, std::string const name = "shade of aran ranged maintain distance") : MovementAction(botAI, name) {}
+    ShadeOfAranRangedMaintainDistanceAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "shade of aran ranged maintain distance") {}
     bool Execute(Event event) override;
 };
+
+// Netherspite
 
 class NetherspiteBlockRedBeamAction : public MovementAction
 {
 public:
-    NetherspiteBlockRedBeamAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite block red beam") : MovementAction(botAI, name) {}
+    NetherspiteBlockRedBeamAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "netherspite block red beam") {}
     bool Execute(Event event) override;
-
-private:
-    Position GetPositionOnBeam(Unit* netherspite, Unit* portal, float distanceFromBoss);
-    std::unordered_map<ObjectGuid, bool> _wasBlockingRedBeam;
-};
-
-class NetherspiteBlockBlueBeamAction : public MovementAction
-{
-public:
-    NetherspiteBlockBlueBeamAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite block blue beam") : MovementAction(botAI, name) {}
-    bool Execute(Event event) override;
-
-private:
-    std::unordered_map<ObjectGuid, bool> _wasBlockingBlueBeam;
-};
-
-class NetherspiteBlockGreenBeamAction : public MovementAction
-{
-public:
-    NetherspiteBlockGreenBeamAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite block green beam") : MovementAction(botAI, name) {}
-    bool Execute(Event event) override;
-
-private:
-    std::unordered_map<ObjectGuid, bool> _wasBlockingGreenBeam;
-};
-
-class NetherspiteAvoidBeamAndVoidZoneAction : public MovementAction
-{
-public:
-    NetherspiteAvoidBeamAndVoidZoneAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite avoid beam and void zone") : MovementAction(botAI, name) {}
-    bool Execute(Event event) override;
-
-private:
-    struct BeamAvoid
+    bool ResetRedBeamState()
     {
-        Unit* portal;
-        float minDist, maxDist;
-    };
-    bool IsAwayFromBeams(float x, float y, const std::vector<BeamAvoid>& beams, Unit* netherspite);
+        _lastBeamMoveSideways = false;
+        return EncounterHelpers::ResetIfSet(_lastBeamMoveMs);
+    }
+
+private:
+    std::optional<uint32> _lastBeamMoveMs;
+    bool _lastBeamMoveSideways = false;
 };
 
-class NetherspiteBanishPhaseAvoidVoidZoneAction : public MovementAction
+class NetherspiteBlockBlueOrGreenBeamAction : public MovementAction
 {
 public:
-    NetherspiteBanishPhaseAvoidVoidZoneAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite banish phase avoid void zone") : MovementAction(botAI, name) {}
+    NetherspiteBlockBlueOrGreenBeamAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "netherspite block blue or green beam") {}
     bool Execute(Event event) override;
+};
+
+class NetherspiteWaitToBlockBeamAction : public MovementAction
+{
+public:
+    NetherspiteWaitToBlockBeamAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "netherspite wait to block beam") {}
+    bool Execute(Event event) override;
+};
+
+class NetherspiteMoveBetweenBlueAndGreenBeamsAction : public MovementAction
+{
+public:
+    NetherspiteMoveBetweenBlueAndGreenBeamsAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "netherspite move between blue and green beams") {}
+    bool Execute(Event event) override;
+    bool ResetDestination()
+    {
+        return EncounterHelpers::ResetIfSet(_destination);
+    }
+
+private:
+    std::optional<Position> _destination;
+};
+
+class NetherspiteMoveToBanishSlotAction : public MovementAction
+{
+public:
+    NetherspiteMoveToBanishSlotAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "netherspite move to banish slot") {}
+    bool Execute(Event event) override;
+};
+
+class NetherspiteStopAttackingAction : public Action
+{
+public:
+    NetherspiteStopAttackingAction(PlayerbotAI* botAI)
+        : Action(botAI, "netherspite stop attacking") {}
+    bool Execute(Event event) override;
+};
+
+class NetherspiteSelectTargetForHoldAction : public Action
+{
+public:
+    NetherspiteSelectTargetForHoldAction(PlayerbotAI* botAI)
+        : Action(botAI, "netherspite select target for hold") {}
+    bool isUseful() override;
+    bool Execute(Event event) override;
+};
+
+class NetherspiteSetPetStanceAction : public Action
+{
+public:
+    NetherspiteSetPetStanceAction(PlayerbotAI* botAI)
+        : Action(botAI, "netherspite set pet stance") {}
+    bool Execute(Event event) override;
+    bool ResetPetStance();
+
+private:
+    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
 };
 
 class NetherspiteManageTimersAndTrackersAction : public Action
 {
 public:
-    NetherspiteManageTimersAndTrackersAction(
-        PlayerbotAI* botAI, std::string const name = "netherspite manage timers and trackers") : Action(botAI, name) {}
+    NetherspiteManageTimersAndTrackersAction(PlayerbotAI* botAI)
+        : Action(botAI, "netherspite manage timers and trackers") {}
+    bool Execute(Event event) override;
+
+private:
+    std::vector<Player*> GetBeamCandidates(
+        KaraHelpers::NetherspiteBeamData const& data,
+        KaraHelpers::NetherspiteBeamState const& beamState,
+        std::vector<ObjectGuid> const& taken);
+    bool IsNextPositionGood(
+        Unit* netherspite, Position const& portal, KaraHelpers::KaraInstanceState const& state,
+        float side, Position const& position, float low, bool isHunter);
+    std::optional<Position> FindNextPosition(
+        Unit* netherspite, Position const& portal, KaraHelpers::KaraInstanceState const& state,
+        float side, float low);
+    std::optional<Position> ShiftNextPositionAlongLine(
+        Unit* netherspite, Position const& portal, KaraHelpers::KaraInstanceState const& state,
+        float side, Position const& position, float low, bool isHunter);
+    std::optional<Position> GetFloorPosition(Unit* netherspite, float x, float y);
+    void UpdateBeamBlockers(
+        Unit* netherspite, KaraHelpers::KaraInstanceState& state,
+        KaraHelpers::NetherspiteBeamData const& data, std::vector<ObjectGuid>& taken);
+    Position GetBanishPosition(
+        Unit& netherspite, KaraHelpers::KaraInstanceState const& state, float angle,
+        float startRadius);
+    void UpdateBanishSlots(Unit* netherspite, KaraHelpers::KaraInstanceState& state);
+    void UpdateVoidZones(KaraHelpers::KaraInstanceState& state);
+};
+
+// Prince Malchezaar
+
+class PrinceMalchezaarEnfeebledBotRunToSafetyAction : public MovementAction
+{
+public:
+    PrinceMalchezaarEnfeebledBotRunToSafetyAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "prince malchezaar enfeebled bot run to safety") {}
+    bool Execute(Event event) override;
+    bool HasDestinationFor(time_t enfeebleApplyTime, bool forShadowNova) const
+    {
+        return _destination.has_value() && _enfeebleApplyTime == enfeebleApplyTime &&
+            _forShadowNova == forShadowNova;
+    }
+    bool ResetDestination()
+    {
+        _enfeebleApplyTime = 0;
+        _forShadowNova = false;
+        return EncounterHelpers::ResetIfSet(_destination);
+    }
+
+private:
+    std::optional<Position> _destination;
+    time_t _enfeebleApplyTime = 0;
+    bool _forShadowNova = false;
+};
+
+class PrinceMalchezaarMoveClearOfHazardsAction : public MovementAction
+{
+public:
+    PrinceMalchezaarMoveClearOfHazardsAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "prince malchezaar move clear of hazards") {}
+    bool Execute(Event event) override;
+    bool HasDestination() const { return _destination.has_value(); }
+    bool ResetDestination()
+    {
+        return EncounterHelpers::ResetIfSet(_destination);
+    }
+
+private:
+    std::optional<Position> _destination;
+    size_t _searchedInfernalCount = 0;
+};
+
+class PrinceMalchezaarTankPositionBossAction : public AttackAction
+{
+public:
+    PrinceMalchezaarTankPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "prince malchezaar tank position boss") {}
+    bool Execute(Event event) override;
+    bool ResetWalk()
+    {
+        bool const wasSet = _destination.has_value() || _searchedInfernalCount.has_value();
+        _destination.reset();
+        _destinationClearance = 0.0f;
+        _searchedInfernalCount.reset();
+        return wasSet;
+    }
+
+private:
+    std::optional<Position> _destination;
+    float _destinationClearance = 0.0f;
+    std::optional<size_t> _searchedInfernalCount;
+};
+
+// Nightbane
+
+class NightbaneTankPositionBossAction : public AttackAction
+{
+public:
+    NightbaneTankPositionBossAction(PlayerbotAI* botAI)
+        : AttackAction(botAI, "nightbane tank position boss") {}
     bool Execute(Event event) override;
 };
 
-class PrinceMalchezaarEnfeebledAvoidHazardAction : public MovementAction
+class NightbaneRangedMoveFromCharredEarthAction : public MovementAction
 {
 public:
-    PrinceMalchezaarEnfeebledAvoidHazardAction(
-        PlayerbotAI* botAI, std::string const name = "prince malchezaar enfeebled avoid hazard") : MovementAction(botAI, name) {}
+    NightbaneRangedMoveFromCharredEarthAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "nightbane ranged move from charred earth") {}
     bool Execute(Event event) override;
 };
 
-class PrinceMalchezaarNonTankAvoidInfernalAction : public MovementAction
+class NightbaneMeleeMoveFromCharredEarthAction : public MovementAction
 {
 public:
-    PrinceMalchezaarNonTankAvoidInfernalAction(
-        PlayerbotAI* botAI, std::string const name = "prince malchezaar non tank avoid infernal") : MovementAction(botAI, name) {}
+    NightbaneMeleeMoveFromCharredEarthAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "nightbane melee move from charred earth") {}
     bool Execute(Event event) override;
 };
 
-class PrinceMalchezaarMainTankMovementAction : public AttackAction
+class NightbaneSetPetStanceAction : public Action
 {
 public:
-    PrinceMalchezaarMainTankMovementAction(
-        PlayerbotAI* botAI, std::string const name = "prince malchezaar main tank movement") : AttackAction(botAI, name) {}
+    NightbaneSetPetStanceAction(PlayerbotAI* botAI) : Action(botAI, "nightbane set pet stance") {}
+    bool Execute(Event event) override;
+    bool ResetPetStance();
+
+private:
+    std::vector<EncounterHelpers::SavedMinionStance> _previousReactStates;
+};
+
+class NightbaneStopAttackingAction : public Action
+{
+public:
+    NightbaneStopAttackingAction(PlayerbotAI* botAI) : Action(botAI, "nightbane stop attacking") {}
     bool Execute(Event event) override;
 };
 
-class NightbaneGroundPhasePositionBossAction : public AttackAction
+class NightbaneSelectTargetForHoldAction : public Action
 {
 public:
-    NightbaneGroundPhasePositionBossAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane ground phase position boss") : AttackAction(botAI, name) {}
+    NightbaneSelectTargetForHoldAction(PlayerbotAI* botAI)
+        : Action(botAI, "nightbane select target for hold") {}
+    bool isUseful() override;
     bool Execute(Event event) override;
 };
 
-class NightbaneGroundPhaseRotateRangedPositionsAction : public MovementAction
+class NightbaneStackAwayFromRainOfBonesAction : public MovementAction
 {
 public:
-    NightbaneGroundPhaseRotateRangedPositionsAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane ground phase rotate ranged positions") : MovementAction(botAI, name) {}
+    NightbaneStackAwayFromRainOfBonesAction(PlayerbotAI* botAI)
+        : MovementAction(botAI, "nightbane stack away from rain of bones") {}
     bool Execute(Event event) override;
 };
 
-class NightbaneCastFearWardOnMainTankAction : public Action
+class NightbaneLeaveCombatForLandingAction : public Action
 {
 public:
-    NightbaneCastFearWardOnMainTankAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane cast fear ward on main tank") : Action(botAI, name) {}
-    bool Execute(Event event) override;
-};
-
-class NightbaneControlPetAggressionAction : public Action
-{
-public:
-    NightbaneControlPetAggressionAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane control pet aggression") : Action(botAI, name) {}
-    bool Execute(Event event) override;
-};
-
-class NightbaneFlightPhaseMovementAction : public MovementAction
-{
-public:
-    NightbaneFlightPhaseMovementAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane flight phase movement") : MovementAction(botAI, name) {}
+    NightbaneLeaveCombatForLandingAction(PlayerbotAI* botAI)
+        : Action(botAI, "nightbane leave combat for landing") {}
     bool Execute(Event event) override;
 };
 
 class NightbaneManageTimersAndTrackersAction : public Action
 {
 public:
-    NightbaneManageTimersAndTrackersAction(
-        PlayerbotAI* botAI, std::string const name = "nightbane manage timers and trackers") : Action(botAI, name) {}
+    NightbaneManageTimersAndTrackersAction(PlayerbotAI* botAI)
+        : Action(botAI, "nightbane manage timers and trackers") {}
     bool Execute(Event event) override;
+
+private:
+    bool UpdateMeleePosition(
+        KaraHelpers::KaraInstanceState& state, Unit& nightbane,
+        std::vector<Position> const& charredEarths);
+    bool UpdateRangedPosition(
+        KaraHelpers::KaraInstanceState& state, Unit& nightbane,
+        std::vector<Position> const& charredEarths);
 };
 
 #endif

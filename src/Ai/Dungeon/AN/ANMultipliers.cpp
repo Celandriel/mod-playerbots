@@ -1,17 +1,21 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "ANMultipliers.h"
 #include "ANActions.h"
-#include "GenericSpellActions.h"
-#include "ChooseTargetActions.h"
-#include "MovementActions.h"
 #include "ANTriggers.h"
-#include "Action.h"
+#include "ChooseTargetActions.h"
+#include "GenericSpellActions.h"
+#include "MovementActions.h"
+#include "Playerbots.h"
 
 float KrikthirMultiplier::GetValue(Action* action)
 {
-    if (!botAI->IsDps(bot)) { return 1.0f; }
+    if (!PlayerbotAI::IsDps(bot)) { return 1.0f; }
 
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     Unit* boss = nullptr;
     Unit* watcher = nullptr;
 

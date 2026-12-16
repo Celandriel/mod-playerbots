@@ -1,18 +1,18 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "WarriorAiObjectContext.h"
-
 #include "ArmsWarriorStrategy.h"
 #include "FuryWarriorStrategy.h"
 #include "GenericWarriorNonCombatStrategy.h"
 #include "NamedObjectContext.h"
 #include "Playerbots.h"
 #include "TankWarriorStrategy.h"
-#include "WarriorPullStrategy.h"
 #include "WarriorActions.h"
+#include "WarriorPullStrategy.h"
 #include "WarriorTriggers.h"
 
 class WarriorStrategyFactoryInternal : public NamedObjectContext<Strategy>
@@ -27,7 +27,7 @@ public:
 
 private:
     static Strategy* nc(PlayerbotAI* botAI) { return new GenericWarriorNonCombatStrategy(botAI); }
-    static Strategy* warrior_aoe(PlayerbotAI* botAI) { return new WarrirorAoeStrategy(botAI); }
+    static Strategy* warrior_aoe(PlayerbotAI* botAI) { return new WarriorAoeStrategy(botAI); }
     static Strategy* pull(PlayerbotAI* botAI) { return new WarriorPullStrategy(botAI); }
 };
 
@@ -36,13 +36,14 @@ class WarriorCombatStrategyFactoryInternal : public NamedObjectContext<Strategy>
 public:
     WarriorCombatStrategyFactoryInternal() : NamedObjectContext<Strategy>(false, true)
     {
-        creators["tank"] = &WarriorCombatStrategyFactoryInternal::tank;
+        creators["prot"] = &WarriorCombatStrategyFactoryInternal::prot;
+        creators["tank"] = &WarriorCombatStrategyFactoryInternal::prot;
         creators["arms"] = &WarriorCombatStrategyFactoryInternal::arms;
         creators["fury"] = &WarriorCombatStrategyFactoryInternal::fury;
     }
 
 private:
-    static Strategy* tank(PlayerbotAI* botAI) { return new TankWarriorStrategy(botAI); }
+    static Strategy* prot(PlayerbotAI* botAI) { return new TankWarriorStrategy(botAI); }
     static Strategy* arms(PlayerbotAI* botAI) { return new ArmsWarriorStrategy(botAI); }
     static Strategy* fury(PlayerbotAI* botAI) { return new FuryWarriorStrategy(botAI); }
 };
@@ -93,13 +94,11 @@ public:
         creators["shockwave"] = &WarriorTriggerFactoryInternal::shockwave;
         creators["shockwave on snare target"] = &WarriorTriggerFactoryInternal::shockwave_on_snare_target;
         creators["taste for blood"] = &WarriorTriggerFactoryInternal::taste_for_blood;
-
         creators["thunder clap and rage"] = &WarriorTriggerFactoryInternal::thunderclap_and_rage;
         creators["intercept can cast"] = &WarriorTriggerFactoryInternal::intercept_can_cast;
         creators["intercept and far enemy"] = &WarriorTriggerFactoryInternal::intercept_and_far_enemy;
         creators["intercept and rage"] = &WarriorTriggerFactoryInternal::intercept_and_rage;
         // creators["slam"] = &WarriorTriggerFactoryInternal::slam;
-
         creators["vigilance"] = &WarriorTriggerFactoryInternal::vigilance;
         creators["shattering throw trigger"] = &WarriorTriggerFactoryInternal::shattering_throw_trigger;
     }
@@ -125,7 +124,6 @@ private:
     {
         return new ShieldBashInterruptEnemyHealerSpellTrigger(botAI);
     }
-
     static Trigger* thunderclap_and_rage(PlayerbotAI* botAI)
     {
         return new TwoTriggers(botAI, "thunder clap", "light rage available");
@@ -139,7 +137,6 @@ private:
     {
         return new TwoTriggers(botAI, "intercept and far enemy", "light rage available");
     }
-
     static Trigger* intercept_on_snare_target(PlayerbotAI* botAI) { return new InterceptSnareTrigger(botAI); }
     static Trigger* spell_reflection(PlayerbotAI* botAI) { return new SpellReflectionTrigger(botAI); }
     static Trigger* taste_for_blood(PlayerbotAI* botAI) { return new TasteForBloodTrigger(botAI); }
@@ -170,8 +167,7 @@ private:
     static Trigger* overpower(PlayerbotAI* botAI) { return new OverpowerAvailableTrigger(botAI); }
     static Trigger* revenge(PlayerbotAI* botAI) { return new RevengeAvailableTrigger(botAI); }
     static Trigger* sunder_armor(PlayerbotAI* botAI) { return new SunderArmorDebuffTrigger(botAI); }
-    // static Trigger* slam(PlayerbotAI* ai) { return new SlamTrigger(ai); }
-
+    // static Trigger* slam(PlayerbotAI* botAI) { return new SlamTrigger(botAI); }
     static Trigger* vigilance(PlayerbotAI* botAI) { return new VigilanceTrigger(botAI); }
     static Trigger* shattering_throw_trigger(PlayerbotAI* botAI) { return new ShatteringThrowTrigger(botAI); }
 };
@@ -233,7 +229,6 @@ public:
         creators["recklessness"] = &WarriorAiObjectContextInternal::recklessness;
         creators["piercing howl"] = &WarriorAiObjectContextInternal::piercing_howl;
         creators["rampage"] = &WarriorAiObjectContextInternal::rampage;
-        creators["intervene"] = &WarriorAiObjectContextInternal::intervene;
         creators["spell reflection"] = &WarriorAiObjectContextInternal::spell_reflection;
         creators["thunder clap on snare target"] = &WarriorAiObjectContextInternal::thunder_clap_on_snare_target;
         creators["taunt on snare target"] = &WarriorAiObjectContextInternal::taunt_on_snare_target;
@@ -308,7 +303,6 @@ private:
     static Action* pummel_on_enemy_healer(PlayerbotAI* botAI) { return new CastPummelOnEnemyHealerAction(botAI); }
     static Action* piercing_howl(PlayerbotAI* botAI) { return new CastPiercingHowlAction(botAI); }
     static Action* rampage(PlayerbotAI* botAI) { return new CastRampageAction(botAI); }
-    static Action* intervene(PlayerbotAI* botAI) { return new CastInterveneAction(botAI); }
     static Action* spell_reflection(PlayerbotAI* botAI) { return new CastSpellReflectionAction(botAI); }
     static Action* shattering_throw(PlayerbotAI* botAI) { return new CastShatteringThrowAction(botAI); }
     static Action* heroic_throw_on_snare_target(PlayerbotAI* botAI) { return new CastHeroicThrowSnareAction(botAI); }

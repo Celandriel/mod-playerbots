@@ -1,16 +1,17 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_WARLOCKTRIGGERS_H
 #define PLAYERBOTS_WARLOCKTRIGGERS_H
 
+#include "CureTriggers.h"
 #include "GenericTriggers.h"
 #include "PlayerbotAI.h"
-#include "RtiTriggers.h"
 #include "Playerbots.h"
-#include "CureTriggers.h"
+#include "RtiTriggers.h"
 #include "Trigger.h"
 #include <set>
 
@@ -36,14 +37,15 @@ public:
 class UnendingBreathTrigger : public BuffTrigger
 {
 public:
-    UnendingBreathTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "unending breath", 5 * 2000) {}
+    UnendingBreathTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "unending breath", 10 * IN_MILLISECONDS) {}
     bool IsActive() override;
 };
 
 class UnendingBreathOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
-    UnendingBreathOnPartyTrigger(PlayerbotAI* botAI) : BuffOnPartyTrigger(botAI, "unending breath on party", 2 * 2000) {}
+    UnendingBreathOnPartyTrigger(PlayerbotAI* botAI)
+        : BuffOnPartyTrigger(botAI, "unending breath on party", 4 * IN_MILLISECONDS) {}
     bool IsActive() override;
 };
 
@@ -96,7 +98,7 @@ public:
 
         for (uint32 spellId : soulstoneSpellIds)
         {
-            if (!bot->HasSpellCooldown(spellId))
+            if (!bot->GetSpellHistory()->HasCooldown(spellId))
                 return true;  // Ready to use
         }
 
@@ -200,28 +202,28 @@ public:
 class ImmolateOnAttackerTrigger : public DebuffOnAttackerTrigger
 {
 public:
-    ImmolateOnAttackerTrigger(PlayerbotAI* ai) : DebuffOnAttackerTrigger(ai, "immolate", true) {}
+    ImmolateOnAttackerTrigger(PlayerbotAI* botAI) : DebuffOnAttackerTrigger(botAI, "immolate", true) {}
     bool IsActive() override { return BuffTrigger::IsActive(); }
 };
 
 class UnstableAfflictionTrigger : public DebuffTrigger
 {
 public:
-    UnstableAfflictionTrigger(PlayerbotAI* ai) : DebuffTrigger(ai, "unstable affliction", 1, true, 0.5f) {}
+    UnstableAfflictionTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "unstable affliction", 1, true, 0.5f) {}
     bool IsActive() override { return BuffTrigger::IsActive(); }
 };
 
 class UnstableAfflictionOnAttackerTrigger : public DebuffOnAttackerTrigger
 {
 public:
-    UnstableAfflictionOnAttackerTrigger(PlayerbotAI* ai) : DebuffOnAttackerTrigger(ai, "unstable affliction", true) {}
+    UnstableAfflictionOnAttackerTrigger(PlayerbotAI* botAI) : DebuffOnAttackerTrigger(botAI, "unstable affliction", true) {}
     bool IsActive() override { return BuffTrigger::IsActive(); }
 };
 
 class HauntTrigger : public DebuffTrigger
 {
 public:
-    HauntTrigger(PlayerbotAI* ai) : DebuffTrigger(ai, "haunt", 1, true, 0) {}
+    HauntTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "haunt", 1, true, 0) {}
 };
 
 class CurseOfAgonyTrigger : public DebuffTrigger
@@ -278,34 +280,34 @@ public:
 class LifeTapTrigger : public Trigger
 {
 public:
-    LifeTapTrigger(PlayerbotAI* ai) : Trigger(ai, "life tap") {}
+    LifeTapTrigger(PlayerbotAI* botAI) : Trigger(botAI, "life tap") {}
     bool IsActive() override;
 };
 
 class LifeTapGlyphBuffTrigger : public BuffTrigger
 {
 public:
-    LifeTapGlyphBuffTrigger(PlayerbotAI* ai) : BuffTrigger(ai, "life tap") {}
+    LifeTapGlyphBuffTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "life tap") {}
     bool IsActive() override;
 };
 
 class MetamorphosisTrigger : public BoostTrigger
 {
 public:
-    MetamorphosisTrigger(PlayerbotAI* ai) : BoostTrigger(ai, "metamorphosis") {}
+    MetamorphosisTrigger(PlayerbotAI* botAI) : BoostTrigger(botAI, "metamorphosis") {}
 };
 
 class DemonicEmpowermentTrigger : public BuffTrigger
 {
 public:
-    DemonicEmpowermentTrigger(PlayerbotAI* ai) : BuffTrigger(ai, "demonic empowerment") {}
+    DemonicEmpowermentTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "demonic empowerment") {}
     bool IsActive() override;
 };
 
 class ImmolationAuraActiveTrigger : public HasAuraTrigger
 {
 public:
-    ImmolationAuraActiveTrigger(PlayerbotAI* ai) : HasAuraTrigger(ai, "immolation aura") {}
+    ImmolationAuraActiveTrigger(PlayerbotAI* botAI) : HasAuraTrigger(botAI, "immolation aura") {}
 };
 
 class ShadowTranceTrigger : public HasAuraTrigger
@@ -323,27 +325,27 @@ public:
 class DecimationTrigger : public HasAuraTrigger
 {
 public:
-    DecimationTrigger(PlayerbotAI* ai) : HasAuraTrigger(ai, "decimation") {}
+    DecimationTrigger(PlayerbotAI* botAI) : HasAuraTrigger(botAI, "decimation") {}
     bool IsActive() override;
 };
 
 class MoltenCoreTrigger : public HasAuraTrigger
 {
 public:
-    MoltenCoreTrigger(PlayerbotAI* ai) : HasAuraTrigger(ai, "molten core") {}
+    MoltenCoreTrigger(PlayerbotAI* botAI) : HasAuraTrigger(botAI, "molten core") {}
 };
 
 class MetamorphosisNotActiveTrigger : public HasNoAuraTrigger
 {
 public:
-    MetamorphosisNotActiveTrigger(PlayerbotAI* ai) : HasNoAuraTrigger(ai, "metamorphosis") {}
+    MetamorphosisNotActiveTrigger(PlayerbotAI* botAI) : HasNoAuraTrigger(botAI, "metamorphosis") {}
 };
 
 class MetaMeleeEnemyTooCloseForSpellTrigger : public TwoTriggers
 {
 public:
-    MetaMeleeEnemyTooCloseForSpellTrigger(PlayerbotAI* ai)
-        : TwoTriggers(ai, "enemy too close for spell", "metamorphosis not active") {}
+    MetaMeleeEnemyTooCloseForSpellTrigger(PlayerbotAI* botAI)
+        : TwoTriggers(botAI, "enemy too close for spell", "metamorphosis not active") {}
 };
 
 class RainOfFireChannelCheckTrigger : public Trigger

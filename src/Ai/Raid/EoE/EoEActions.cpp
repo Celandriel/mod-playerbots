@@ -1,6 +1,12 @@
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "EoEActions.h"
 #include "EoETriggers.h"
+#include "Playerbots.h"
 
 bool MalygosPositionAction::Execute(Event /*event*/)
 {
@@ -27,7 +33,7 @@ bool MalygosPositionAction::Execute(Event /*event*/)
         }
 
         // Position tank
-        if (botAI->IsMainTank(bot))
+        if (PlayerbotAI::IsMainTank(bot))
         {
             if (bot->GetDistance2d(MALYGOS_MAINTANK_POSITION.first, MALYGOS_MAINTANK_POSITION.second) > distance)
             {
@@ -74,7 +80,7 @@ bool MalygosTargetAction::Execute(Event /*event*/)
 
     if (phase == 1)
     {
-        if (botAI->IsHeal(bot)) { return false; }
+        if (PlayerbotAI::IsHeal(bot)) { return false; }
 
         // Init this as boss by default, if no better target is found just fall back to Malygos
         Unit* newTarget = boss;
@@ -91,7 +97,7 @@ bool MalygosTargetAction::Execute(Event /*event*/)
         //     }
         // }
 
-        // if (spark && botAI->IsRangedDps(bot))
+        // if (spark && PlayerbotAI::IsRangedDps(bot))
         // {
         //     newTarget = spark;
         // }
@@ -105,7 +111,7 @@ bool MalygosTargetAction::Execute(Event /*event*/)
     }
     else if (phase == 2)
     {
-        if (botAI->IsHeal(bot)) { return false; }
+        if (PlayerbotAI::IsHeal(bot)) { return false; }
 
         Unit* newTarget = nullptr;
         Unit* nexusLord = nullptr;
@@ -127,7 +133,7 @@ bool MalygosTargetAction::Execute(Event /*event*/)
             }
         }
 
-        if (botAI->IsRangedDps(bot) && scionOfEternity)
+        if (PlayerbotAI::IsRangedDps(bot) && scionOfEternity)
         {
             newTarget = scionOfEternity;
         }
@@ -356,7 +362,7 @@ bool EoEDrakeAttackAction::CastDrakeSpellAction(Unit* target, uint32 spellId, ui
     if (botAI->CanCastVehicleSpell(spellId, target))
         if (botAI->CastVehicleSpell(spellId, target))
         {
-            vehicleBase->AddSpellCooldown(spellId, 0, cooldown);
+            vehicleBase->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(cooldown));
             return true;
         }
     return false;

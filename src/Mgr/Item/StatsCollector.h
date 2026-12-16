@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_STATSCOLLECTOR_H
@@ -8,6 +9,11 @@
 
 #include "ItemTemplate.h"
 #include "SpellInfo.h"
+
+class Player;
+
+struct ScalingStatDistributionEntry;
+struct ScalingStatValuesEntry;
 
 enum StatsType : uint8
 {
@@ -42,9 +48,12 @@ enum StatsType : uint8
     // Stats for weapon dps
     STATS_TYPE_MELEE_DPS,
     STATS_TYPE_RANGED_DPS,
+    // Threat reduction in percent (+2% threat counts as -2) and resistance to all magic schools
+    STATS_TYPE_THREAT_REDUCTION,
+    STATS_TYPE_RESISTANCE,
     // Bonus for unrecognized stats
     STATS_TYPE_BONUS,
-    STATS_TYPE_MAX = 26
+    STATS_TYPE_MAX = 28
 };
 
 enum CollectorType : uint8
@@ -61,12 +70,12 @@ enum CollectorType : uint8
 class StatsCollector
 {
 public:
-    StatsCollector(CollectorType type, int32 cls = -1);
+    StatsCollector(CollectorType type, int32 cls = -1, int32 lvl = -1, Player* player = nullptr);
     StatsCollector(StatsCollector& stats) = default;
     void Reset();
     void CollectItemStats(ItemTemplate const* proto);
     void CollectSpellStats(uint32 spellId, float multiplier = 1.0f, Milliseconds spellCooldown = -1ms);
-    void CollectEnchantStats(SpellItemEnchantmentEntry const* enchant, uint32 default_enchant_amount = 0);
+    void CollectEnchantStats(SpellItemEnchantmentEntry const* enchant, uint32 default_enchant_amount = 0, uint32 weaponDelay = 0, bool isRanged = false);
     bool CanBeTriggeredByType(SpellInfo const* spellInfo, uint32 procFlags, bool strict = true);
     bool CheckSpellValidation(uint32 spellFamilyName, flag96 spelFalimyFlags, bool strict = true);
 
@@ -74,17 +83,29 @@ public:
     float stats[STATS_TYPE_MAX];
 
 private:
+    void CollectWeaponDamageStats(ItemTemplate const* proto, ScalingStatValuesEntry const* ssv);
+    void CollectItemStatValues(ItemTemplate const* proto, ScalingStatDistributionEntry const* ssd,
+                               ScalingStatValuesEntry const* ssv);
     void CollectByItemStatType(uint32 itemStatType, int32 val);
+    void CollectMagicResistance(uint32 schoolMask, float val);
     bool SpecialSpellFilter(uint32 spellId);
     bool SpecialEnchantFilter(uint32 enchantSpellId);
 
-    void HandleApplyAura(const SpellEffectInfo& effectInfo, float multiplier, bool canNextTrigger,
-                         Milliseconds triggerCooldown);
-    float AverageValue(const SpellEffectInfo& effectInfo);
+    void HandleApplyAura(SpellEffectInfo const& effectInfo, SpellInfo const* spellInfo, float multiplier,
+                         bool canNextTrigger, Milliseconds triggerCooldown, bool permanent);
+    float AverageValue(SpellEffectInfo const& effectInfo, SpellInfo const* spellInfo);
+
+    // Gets the value of the buff that a core script casts on proc. The spell_proc cooldown sets the uptime.
+    void CollectScriptedProcBuff(uint32 procSpellId, uint32 buffSpellId, float multiplier = 1.0f);
+    bool ApplyScriptedProcValues(uint32 spellId);
+    // For spell_item_trinket_stack procs: gets the value of the trigger spell over stacks x ICD.
+    void CollectStackTriggerProc(uint32 procSpellId, uint32 triggerSpellId);
 
 private:
     CollectorType type_;
     uint32 cls_;
+    int32 lvl_;
+    Player* player_ = nullptr;
 };
 
 #endif

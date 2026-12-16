@@ -1,12 +1,18 @@
-#include "OCTriggers.h"
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "OCActions.h"
 #include "LastSpellCastValue.h"
+#include "OCTriggers.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool AvoidUnstableSphereAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "drakos the interrogator");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "drakos the interrogator")) { return false; }
 
     float radius = 12.0f;
     float extraDistance = 1.0f;
@@ -38,9 +44,7 @@ bool MountDrakeAction::Execute(Event /*event*/)
 {
     std::map<int32, int32> drakeAssignments;
     // Composition can be adjusted - both 3/1/1 and 2/2/1 are good default comps
-    // {Amber, Emerald, Ruby}
     std::vector<uint8> composition = {2, 2, 1};
-    // std::vector<uint8> composition = {3, 1, 1};
     int32 myIndex = botAI->GetGroupSlotIndex(bot);
 
     Player* master = botAI->GetMaster();
@@ -69,7 +73,7 @@ bool MountDrakeAction::Execute(Event /*event*/)
             continue;
 
         WorldSession* session = player->GetSession();
-        if (!session || !session->IsBot())
+        if (!session || !session->IsHeadless())
             continue;
 
         int slot = botAI->GetGroupSlotIndex(player);
@@ -128,7 +132,7 @@ bool OccFlyDrakeAction::Execute(Event /*event*/)
     if (!vehicleBase || !masterVehicle) { return false; }
 
     MotionMaster* mm = vehicleBase->GetMotionMaster();
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ley-guardian eregos");
+    Unit* boss = FindThreatTarget(bot, "ley-guardian eregos");
     if (boss && !boss->HasAura(SPELL_PLANAR_SHIFT))
     {
         // Handle as boss encounter instead of formation flight
@@ -179,7 +183,6 @@ bool OccDrakeAttackAction::Execute(Event /*event*/)
             break;
         }
     }
-    // Check this again to see if a target was assigned
     if (!target) { return false; }
 
     switch (vehicleBase->GetEntry())
@@ -198,12 +201,11 @@ bool OccDrakeAttackAction::Execute(Event /*event*/)
 
 bool OccDrakeAttackAction::CastDrakeSpellAction(Unit* target, uint32 spellId, uint32 cooldown)
 {
-    if (botAI->CanCastVehicleSpell(spellId, target))
-        if (botAI->CastVehicleSpell(spellId, target))
-        {
-            vehicleBase->AddSpellCooldown(spellId, 0, cooldown);
-            return true;
-        }
+    if (botAI->CanCastVehicleSpell(spellId, target) && botAI->CastVehicleSpell(spellId, target))
+    {
+        vehicleBase->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(cooldown));
+        return true;
+    }
     return false;
 }
 
@@ -220,9 +222,9 @@ bool OccDrakeAttackAction::AmberDrakeAction(Unit* target)
     // Deal with enrage after shock charges, as Stop Time adds 5 charges and they may get wasted
     if (target->HasAura(SPELL_ENRAGED_ASSAULT) &&
         !target->HasAura(SPELL_STOP_TIME) &&
-        !vehicleBase->HasSpellCooldown(SPELL_STOP_TIME))
+        !vehicleBase->GetSpellHistory()->HasCooldown(SPELL_STOP_TIME))
     {
-        return CastDrakeSpellAction(target, SPELL_STOP_TIME, 60000);
+        return CastDrakeSpellAction(target, SPELL_STOP_TIME, 60 * IN_MILLISECONDS);
     }
 
     if (!vehicleBase->FindCurrentSpellBySpellId(SPELL_TEMPORAL_RIFT))
@@ -236,13 +238,12 @@ bool OccDrakeAttackAction::AmberDrakeAction(Unit* target)
 bool OccDrakeAttackAction::EmeraldDrakeAction(Unit* target)
 {
     Aura* poisonStacks = target->GetAura(SPELL_LEECHING_POISON, vehicleBase->GetGUID());
-    if (!poisonStacks || (poisonStacks->GetStackAmount() < 3 ||
-                         poisonStacks->GetDuration() < 4000))
+    if (!poisonStacks || (poisonStacks->GetStackAmount() < 3 || poisonStacks->GetDuration() < 4000))
     {
         return CastDrakeSpellAction(target, SPELL_LEECHING_POISON, 0);
     }
 
-    if (!vehicleBase->HasSpellCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
+    if (!vehicleBase->GetSpellHistory()->HasCooldown(SPELL_TOUCH_THE_NIGHTMARE) &&
         (!target->HasAura(SPELL_TOUCH_THE_NIGHTMARE) || vehicleBase->HealthAbovePct(90)))
     {
         return CastDrakeSpellAction(target, SPELL_TOUCH_THE_NIGHTMARE, 10000);
@@ -302,14 +303,14 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
     if (evasiveCharges)
     {
         if (evasiveManeuvers &&
-            !vehicleBase->HasSpellCooldown(SPELL_MARTYR) &&
+            !vehicleBase->GetSpellHistory()->HasCooldown(SPELL_MARTYR) &&
             evasiveManeuvers->GetDuration() > 10000 &&
             evasiveCharges->GetStackAmount() >= 5)
         {
             return CastDrakeSpellAction(vehicleBase, SPELL_MARTYR, 10000);
         }
 
-        if (!vehicleBase->HasSpellCooldown(SPELL_EVASIVE_MANEUVERS) &&
+        if (!vehicleBase->GetSpellHistory()->HasCooldown(SPELL_EVASIVE_MANEUVERS) &&
             evasiveCharges->GetStackAmount() >= 10)
         {
             return CastDrakeSpellAction(vehicleBase, SPELL_EVASIVE_MANEUVERS, 5000);
@@ -321,22 +322,22 @@ bool OccDrakeAttackAction::RubyDrakeAction(Unit* target)
 
 bool AvoidArcaneExplosionAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "mage-lord urom");
-    if (!boss) { return false; }
+    if (!FindThreatTarget(bot, "mage-lord urom")) { return false; }
 
-    const Position* closestPos = nullptr;
+    Position const* closestPos = nullptr;
 
     for (auto& position : uromSafePositions)
     {
         if (!closestPos || bot->GetExactDist(position) < bot->GetExactDist(closestPos))
-            {
-                closestPos = &position;
-            }
+        {
+            closestPos = &position;
+        }
     }
 
     if (!closestPos) { return false; }
 
-    return MoveNear(bot->GetMapId(), closestPos->GetPositionX(), closestPos->GetPositionY(), closestPos->GetPositionZ(), 2.0f, MovementPriority::MOVEMENT_COMBAT);
+    return MoveNear(bot->GetMapId(), closestPos->GetPositionX(), closestPos->GetPositionY(),
+                    closestPos->GetPositionZ(), 2.0f, MovementPriority::MOVEMENT_COMBAT);
 }
 
 bool TimeBombSpreadAction::Execute(Event /*event*/)

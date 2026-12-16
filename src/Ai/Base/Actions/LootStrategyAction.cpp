@@ -1,15 +1,16 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "LootStrategyAction.h"
-
 #include "ChatHelper.h"
 #include "Event.h"
 #include "LootAction.h"
 #include "LootObjectStack.h"
 #include "LootStrategyValue.h"
+#include "PlayerbotRepository.h"
 #include "Playerbots.h"
 
 bool LootStrategyAction::Execute(Event event)
@@ -51,6 +52,7 @@ bool LootStrategyAction::Execute(Event event)
         if (items.size() == 0)
         {
             lootStrategy->Set(LootStrategyValue::instance(strategy));
+            PlayerbotRepository::instance().Save(botAI);
 
             std::ostringstream out;
             out << "Loot strategy set to " << lootStrategy->Get()->GetName();
@@ -87,6 +89,9 @@ bool LootStrategyAction::Execute(Event event)
                 botAI->TellMaster("Item(s) added to always loot list");
             }
         }
+
+        if (!query)
+            PlayerbotRepository::instance().Save(botAI);
     }
 
     return true;

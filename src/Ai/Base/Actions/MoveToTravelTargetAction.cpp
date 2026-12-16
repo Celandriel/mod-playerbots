@@ -1,10 +1,10 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "MoveToTravelTargetAction.h"
-
 #include "ChooseRpgTargetAction.h"
 #include "LootObjectStack.h"
 #include "Playerbots.h"
@@ -36,13 +36,14 @@ bool MoveToTravelTargetAction::Execute(Event /*event*/)
                 continue;
 
             WorldPosition memberPos(member);
-            WorldPosition targetPos = *target->getPosition();
+            // unused while the angle-based filter below stays commented out
+            [[maybe_unused]] WorldPosition targetPos = *target->getPosition();
 
             float memberDistance = botLocation.distance(memberPos);
 
             if (memberDistance < 50.0f)
                 continue;
-            if (memberDistance > sPlayerbotAIConfig.reactDistance * 20)
+            if (memberDistance > sPlayerbotAIConfig.ReactDistance * 20)
                 continue;
 
             // float memberAngle = botLocation.getAngleBetween(targetPos, memberPos);
@@ -64,9 +65,9 @@ bool MoveToTravelTargetAction::Execute(Event /*event*/)
                 botAI->TellMasterNoFacing(out);
             }
 
-            target->setExpireIn(target->getTimeLeft() + sPlayerbotAIConfig.maxWaitForMove);
+            target->setExpireIn(target->getTimeLeft() + sPlayerbotAIConfig.MaxWaitForMove);
 
-            botAI->SetNextCheckDelay(sPlayerbotAIConfig.maxWaitForMove);
+            botAI->SetNextCheckDelay(sPlayerbotAIConfig.MaxWaitForMove);
 
             return true;
         }
@@ -89,7 +90,7 @@ bool MoveToTravelTargetAction::Execute(Event /*event*/)
 
     if (target->getMaxTravelTime() > target->getTimeLeft())  // The bot is late. Speed it up.
     {
-        // distance = sPlayerbotAIConfig.fleeDistance;
+        // distance = sPlayerbotAIConfig.FleeDistance;
         // angle = bot->GetAngle(location.GetPositionX(), location.GetPositionY());
         // location = botLocation.getLocation();
     }

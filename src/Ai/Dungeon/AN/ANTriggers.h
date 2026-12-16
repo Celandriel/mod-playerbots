@@ -1,10 +1,14 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_ANTRIGGERS_H
 #define PLAYERBOTS_ANTRIGGERS_H
 
-#include "Trigger.h"
-#include "PlayerbotAIConfig.h"
-#include "GenericTriggers.h"
 #include "DungeonStrategyUtils.h"
+#include "Trigger.h"
 
 enum AzjolNerubIDs
 {
@@ -20,10 +24,6 @@ enum AzjolNerubIDs
     NPC_WEB_WRAP                    = 28619,
 
     // Anub'arak
-    // Not sure how to track this - first one is cast as a buff on himself,
-    // which triggers periodic casts of the spikes spell.
-    SPELL_IMPALE_PERIODIC           = 53456,
-    SPELL_IMPALE_SPIKES             = 53457,
     SPELL_POUND_N                   = 53472,
     SPELL_POUND_H                   = 59433,
 };
@@ -33,28 +33,21 @@ enum AzjolNerubIDs
 class KrikthirWebWrapTrigger : public Trigger
 {
 public:
-    KrikthirWebWrapTrigger(PlayerbotAI* ai) : Trigger(ai, "krik'thir web wrap") {}
+    KrikthirWebWrapTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krik'thir web wrap") {}
     bool IsActive() override;
 };
 
 class KrikthirWatchersTrigger : public Trigger
 {
 public:
-    KrikthirWatchersTrigger(PlayerbotAI* ai) : Trigger(ai, "krik'thir watchers") {}
+    KrikthirWatchersTrigger(PlayerbotAI* botAI) : Trigger(botAI, "krik'thir watchers") {}
     bool IsActive() override;
 };
-
-// class AnubarakImpaleTrigger : public Trigger
-// {
-// public:
-//     AnubarakImpaleTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak impale") {}
-//     bool IsActive() override;
-// };
 
 class AnubarakPoundTrigger : public Trigger
 {
 public:
-    AnubarakPoundTrigger(PlayerbotAI* ai) : Trigger(ai, "anub'arak pound") {}
+    AnubarakPoundTrigger(PlayerbotAI* botAI) : Trigger(botAI, "anub'arak pound") {}
     bool IsActive() override;
 };
 

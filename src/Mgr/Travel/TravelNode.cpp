@@ -1,20 +1,20 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "TravelNode.h"
-
-#include <iomanip>
-#include <regex>
-#include <unordered_set>
-
+#include "PlayerbotsDatabase.h"
 #include "BudgetValues.h"
 #include "PathGenerator.h"
 #include "Playerbots.h"
 #include "RaceMgr.h"
 #include "ServerFacade.h"
 #include "TransportMgr.h"
+#include <iomanip>
+#include <regex>
+#include <unordered_set>
 
 // TravelNodePath(float distance = 0.1f, float extraCost = 0, TravelNodePathType pathType = TravelNodePathType::walk,
 // uint32 pathObject = 0, bool calculated = false, std::vector<uint8> maxLevelCreature = { 0,0,0 }, float swimDistance =
@@ -434,7 +434,7 @@ bool TravelNode::cropUselessLinks()
             this->removeLinkTo(farNode);
             hasRemoved = true;
 
-            if (sPlayerbotAIConfig.hasLog("crop.csv"))
+            if (sPlayerbotAIConfig.HasLog("crop.csv"))
             {
                 std::ostringstream out;
                 out << getName() << ",";
@@ -442,7 +442,7 @@ bool TravelNode::cropUselessLinks()
                 WorldPosition().printWKT({*getPosition(), *farNode->getPosition()}, out, 1);
                 out << std::fixed;
 
-                sPlayerbotAIConfig.log("crop.csv", out.str().c_str());
+                sPlayerbotAIConfig.Log("crop.csv", out.str().c_str());
             }
         }
 
@@ -451,7 +451,7 @@ bool TravelNode::cropUselessLinks()
             farNode->removeLinkTo(this);
             hasRemoved = true;
 
-            if (sPlayerbotAIConfig.hasLog("crop.csv"))
+            if (sPlayerbotAIConfig.HasLog("crop.csv"))
             {
                 std::ostringstream out;
                 out << getName() << ",";
@@ -459,7 +459,7 @@ bool TravelNode::cropUselessLinks()
                 WorldPosition().printWKT({*getPosition(), *farNode->getPosition()}, out, 1);
                 out << std::fixed;
 
-                sPlayerbotAIConfig.log("crop.csv", out.str().c_str());
+                sPlayerbotAIConfig.Log("crop.csv", out.str().c_str());
             }
         }
     }
@@ -613,7 +613,7 @@ void TravelNode::print([[maybe_unused]] bool printFailed)
     out << (isImportant() ? 1 : 0) << ",";
     out << mapSize;
 
-    sPlayerbotAIConfig.log("travelNodes.csv", out.str().c_str());
+    sPlayerbotAIConfig.Log("travelNodes.csv", out.str().c_str());
 
     std::vector<WorldPosition> ppath;
 
@@ -667,7 +667,7 @@ void TravelNode::print([[maybe_unused]] bool printFailed)
             out << std::to_string(path->getMaxLevelCreature()[1]) << ",";
             out << std::to_string(path->getMaxLevelCreature()[2]);
 
-            sPlayerbotAIConfig.log("travelPaths.csv", out.str().c_str());
+            sPlayerbotAIConfig.Log("travelPaths.csv", out.str().c_str());
         }
     }
 }
@@ -697,8 +697,8 @@ bool TravelPath::makeShortCut(WorldPosition startPos, float maxDist)
                 totalDist += p.point.sqDistance(std::prev(&p)->point);
 
             if (curDist <
-                sPlayerbotAIConfig.tooCloseDistance *
-                    sPlayerbotAIConfig.tooCloseDistance)  // We are on the path. This is a good starting point
+                sPlayerbotAIConfig.TooCloseDistance *
+                    sPlayerbotAIConfig.TooCloseDistance)  // We are on the path. This is a good starting point
             {
                 minDist = curDist;
                 totalDist = curDist;
@@ -733,11 +733,11 @@ bool TravelPath::makeShortCut(WorldPosition startPos, float maxDist)
     WorldPosition beginPos = newPath.begin()->point;
 
     // The old path seems to be the best.
-    if (beginPos.distance(firstNode) < sPlayerbotAIConfig.tooCloseDistance)
+    if (beginPos.distance(firstNode) < sPlayerbotAIConfig.TooCloseDistance)
         return false;
 
     // We are (nearly) on the new path. Just follow the rest.
-    if (beginPos.distance(startPos) < sPlayerbotAIConfig.tooCloseDistance)
+    if (beginPos.distance(startPos) < sPlayerbotAIConfig.TooCloseDistance)
     {
         fullPath = newPath;
         return true;
@@ -893,7 +893,7 @@ WorldPosition TravelPath::getNextPoint(WorldPosition startPos, float maxDist, Tr
     }
 
     // We have to move far for next point. Try to make a cropped path.
-    if (moveDist < sPlayerbotAIConfig.targetPosRecalcDistance && std::next(startP) != ed)
+    if (moveDist < sPlayerbotAIConfig.TargetPosRecalcDistance && std::next(startP) != ed)
     {
         // std::vector<WorldPosition> path = startPos.getPathTo(std::next(startP)->point, nullptr);
         // startP->point = startPos.lastInRange(path, -1, maxDist);
@@ -1203,7 +1203,7 @@ TravelNodeRoute TravelNodeMap::getRoute(TravelNode* start, TravelNode* goal, Pla
         else
             startStub->currentGold = bot->GetMoney();
 
-        if (!bot->HasSpellCooldown(8690) && bot->IsAlive())
+        if (!bot->GetSpellHistory()->HasCooldown(8690) && bot->IsAlive())
         {
             AiObjectContext* context = botAI->GetAiObjectContext();
 
@@ -1342,9 +1342,8 @@ TravelNodeRoute TravelNodeMap::getRoute(WorldPosition startPos, WorldPosition en
         TravelNode* endNode = endNodes[endI];
 
         WorldPosition startNodePosition = *startNode->getPosition();
-        WorldPosition endNodePosition = *endNode->getPosition();
 
-        float maxStartDistance = startNode->isTransport() ? 20.0f : sPlayerbotAIConfig.targetPosRecalcDistance;
+        float maxStartDistance = startNode->isTransport() ? 20.0f : sPlayerbotAIConfig.TargetPosRecalcDistance;
 
         TravelNodeRoute route = getRoute(startNode, endNode, bot);
 
@@ -1374,7 +1373,7 @@ TravelNodeRoute TravelNodeMap::getRoute(WorldPosition startPos, WorldPosition en
         }
     }
 
-    if (bot && !bot->HasSpellCooldown(8690))
+    if (bot && !bot->GetSpellHistory()->HasCooldown(8690))
     {
         startPath.clear();
         TravelNode* botNode = TravelNodeMap::instance().teleportNodes[bot->GetGUID()][0];
@@ -1423,24 +1422,24 @@ TravelPath TravelNodeMap::getFullPath(WorldPosition startPos, WorldPosition endP
     if (route.isEmpty())
         return movePath;
 
-    if (sPlayerbotAIConfig.hasLog("bot_pathfinding.csv"))
+    if (sPlayerbotAIConfig.HasLog("bot_pathfinding.csv"))
     {
         if (botAI->HasStrategy("debug move", BOT_STATE_NON_COMBAT))
         {
-            sPlayerbotAIConfig.openLog("bot_pathfinding.csv", "w");
-            sPlayerbotAIConfig.log("bot_pathfinding.csv", route.print().str().c_str());
+            sPlayerbotAIConfig.OpenLog("bot_pathfinding.csv", "w");
+            sPlayerbotAIConfig.Log("bot_pathfinding.csv", route.print().str().c_str());
         }
     }
 
     endPath = route.getNodes().back()->getPosition()->getPathTo(endPos, nullptr);
     movePath = route.buildPath(beginPath, endPath);
 
-    if (sPlayerbotAIConfig.hasLog("bot_pathfinding.csv"))
+    if (sPlayerbotAIConfig.HasLog("bot_pathfinding.csv"))
     {
         if (botAI->HasStrategy("debug move", BOT_STATE_NON_COMBAT))
         {
-            sPlayerbotAIConfig.openLog("bot_pathfinding.csv", "w");
-            sPlayerbotAIConfig.log("bot_pathfinding.csv", movePath.print().str().c_str());
+            sPlayerbotAIConfig.OpenLog("bot_pathfinding.csv", "w");
+            sPlayerbotAIConfig.Log("bot_pathfinding.csv", movePath.print().str().c_str());
         }
     }
 
@@ -2062,14 +2061,14 @@ void TravelNodeMap::generateAll()
 
 void TravelNodeMap::printMap()
 {
-    if (!sPlayerbotAIConfig.hasLog("travelNodes.csv") && !sPlayerbotAIConfig.hasLog("travelPaths.csv"))
+    if (!sPlayerbotAIConfig.HasLog("travelNodes.csv") && !sPlayerbotAIConfig.HasLog("travelPaths.csv"))
         return;
 
     printf("\r [Qgis] \r\x3D");
     fflush(stdout);
 
-    sPlayerbotAIConfig.openLog("travelNodes.csv", "w");
-    sPlayerbotAIConfig.openLog("travelPaths.csv", "w");
+    sPlayerbotAIConfig.OpenLog("travelNodes.csv", "w");
+    sPlayerbotAIConfig.OpenLog("travelPaths.csv", "w");
 
     std::vector<TravelNode*> anodes = getNodes();
 
@@ -2085,26 +2084,26 @@ void TravelNodeMap::printNodeStore()
 {
     std::string const nodeStore = "TravelNodeStore.h";
 
-    if (!sPlayerbotAIConfig.hasLog(nodeStore))
+    if (!sPlayerbotAIConfig.HasLog(nodeStore))
         return;
 
     printf("\r [Map] \r\x3D");
     fflush(stdout);
 
-    sPlayerbotAIConfig.openLog(nodeStore, "w");
+    sPlayerbotAIConfig.OpenLog(nodeStore, "w");
 
     std::unordered_map<TravelNode*, uint32> saveNodes;
 
     std::vector<TravelNode*> anodes = getNodes();
 
-    sPlayerbotAIConfig.log(nodeStore, "#pragma once");
-    sPlayerbotAIConfig.log(nodeStore, "#include \"TravelMgr.h\"");
-    sPlayerbotAIConfig.log(nodeStore, "class TravelNodeStore");
-    sPlayerbotAIConfig.log(nodeStore, "    {");
-    sPlayerbotAIConfig.log(nodeStore, "    public:");
-    sPlayerbotAIConfig.log(nodeStore, "    static void loadNodes()");
-    sPlayerbotAIConfig.log(nodeStore, "    {");
-    sPlayerbotAIConfig.log(nodeStore, "        TravelNode** nodes = new TravelNode*[%zu];", anodes.size());
+    sPlayerbotAIConfig.Log(nodeStore, "#pragma once");
+    sPlayerbotAIConfig.Log(nodeStore, "#include \"TravelMgr.h\"");
+    sPlayerbotAIConfig.Log(nodeStore, "class TravelNodeStore");
+    sPlayerbotAIConfig.Log(nodeStore, "    {");
+    sPlayerbotAIConfig.Log(nodeStore, "    public:");
+    sPlayerbotAIConfig.Log(nodeStore, "    static void loadNodes()");
+    sPlayerbotAIConfig.Log(nodeStore, "    {");
+    sPlayerbotAIConfig.Log(nodeStore, "        TravelNode** nodes = new TravelNode*[%zu];", anodes.size());
 
     for (uint32 i = 0; i < anodes.size(); i++)
     {
@@ -2135,7 +2134,7 @@ void TravelNodeMap::printNodeStore()
 
                 out << ");";
                 */
-        sPlayerbotAIConfig.log(nodeStore, out.str().c_str());
+        sPlayerbotAIConfig.Log(nodeStore, out.str().c_str());
 
         saveNodes.insert(std::make_pair(node, i));
     }
@@ -2158,12 +2157,12 @@ void TravelNodeMap::printNodeStore()
 
             // out << std::fixed << std::setprecision(1) << "        nodes[" << i << "]->setPathTo(nodes[" <<
             // saveNodes.find(Link.first)->second << "],TravelNodePath("; out << Link.second->print() << "), true);";
-            sPlayerbotAIConfig.log(nodeStore, out.str().c_str());
+            sPlayerbotAIConfig.Log(nodeStore, out.str().c_str());
         }
     }
 
-    sPlayerbotAIConfig.log(nodeStore, "    }");
-    sPlayerbotAIConfig.log(nodeStore, "};");
+    sPlayerbotAIConfig.Log(nodeStore, "    }");
+    sPlayerbotAIConfig.Log(nodeStore, "};");
 
     printf("\r [Done] \r\x3D");
     fflush(stdout);
@@ -2315,7 +2314,7 @@ void TravelNodeMap::loadNodeStore()
                 startNode->setPathTo(
                     endNode,
                     TravelNodePath(fields[4].Get<float>(), fields[6].Get<float>(), fields[2].Get<uint8>(),
-                                   fields[3].Get<uint64>(), fields[7].Get<bool>(),
+                                   fields[3].Get<uint32>(), fields[7].Get<bool>(),
                                    {fields[8].Get<uint8>(), fields[9].Get<uint8>(), fields[10].Get<uint8>()},
                                    fields[5].Get<float>()),
                     true);
@@ -2495,7 +2494,6 @@ void TravelNodeMap::BuildTaxiGraph()
             continue;
 
         tempGraph[path->from].insert(path->to);
-        tempGraph[path->to].insert(path->from);
     }
     for (auto const& [node, neighbors] : tempGraph)
         taxiGraph[node] = std::vector<uint32>(neighbors.begin(), neighbors.end());
@@ -2505,7 +2503,10 @@ void TravelNodeMap::ComputeAllPaths()
 {
     std::set<uint32> allNodes;
     for (auto const& [source, neighbors] : taxiGraph)
+    {
         allNodes.insert(source);
+        allNodes.insert(neighbors.begin(), neighbors.end());
+    }
 
     for (uint32 source : allNodes)
     {
@@ -2538,7 +2539,11 @@ std::unordered_map<uint32, uint32> TravelNodeMap::BFS(uint32 fromNode)
         uint32 current = workQueue.front();
         workQueue.pop();
 
-        for (uint32 next : taxiGraph.at(current))
+        auto graphItr = taxiGraph.find(current);
+        if (graphItr == taxiGraph.end())
+            continue;
+
+        for (uint32 next : graphItr->second)
         {
             if (visited.count(next))
                 continue;
@@ -2552,7 +2557,7 @@ std::unordered_map<uint32, uint32> TravelNodeMap::BFS(uint32 fromNode)
 }
 
 std::vector<uint32> TravelNodeMap::BuildPath(uint32 fromNode, uint32 toNode,
-                                              const std::unordered_map<uint32, uint32>& parentMap)
+                                              std::unordered_map<uint32, uint32> const& parentMap)
 {
     if (!parentMap.count(toNode))
         return {}; // unreachable

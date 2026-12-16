@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_POSITIONVALUE_H
@@ -18,10 +19,6 @@ public:
     PositionInfo() : x(0), y(0), z(0), mapId(0), valueSet(false) {}
     PositionInfo(float x, float y, float z, uint32 mapId, bool valueSet = true)
         : x(x), y(y), z(z), mapId(mapId), valueSet(valueSet)
-    {
-    }
-    PositionInfo(PositionInfo const& other)
-        : x(other.x), y(other.y), z(other.z), mapId(other.mapId), valueSet(other.valueSet)
     {
     }
 
@@ -71,7 +68,7 @@ public:
 
     bool EqualToLast(WorldPosition value) override
     {
-        return value.fDist(lastValue) < sPlayerbotAIConfig.tooCloseDistance;
+        return value.fDist(lastValue) < sPlayerbotAIConfig.TooCloseDistance;
     }
 
     WorldPosition Calculate() override;
@@ -80,7 +77,7 @@ public:
 class SinglePositionValue : public CalculatedValue<PositionInfo>, public Qualified
 {
 public:
-    SinglePositionValue(PlayerbotAI* ai, std::string name = "pos") : CalculatedValue(ai, name), Qualified() {};
+    SinglePositionValue(PlayerbotAI* botAI, std::string name = "pos") : CalculatedValue(botAI, name), Qualified() {};
     virtual PositionInfo Calculate() override;
     virtual void Set(PositionInfo value) override;
     virtual void Reset() override;

@@ -1,7 +1,12 @@
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "TOCTriggers.h"
-#include "AiObject.h"
-#include "AiObjectContext.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool ToCLanceTrigger::IsActive()
 {
@@ -75,9 +80,5 @@ bool ToCMountNearTrigger::IsActive()
 
 bool ToCEadricTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "eadric the pure");
-    if (!boss)
-        return false;
-
-    return true;
+    return FindThreatTarget(bot, "eadric the pure");
 }

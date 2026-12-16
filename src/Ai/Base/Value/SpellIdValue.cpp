@@ -1,15 +1,27 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "SpellIdValue.h"
-
 #include "ChatHelper.h"
 #include "Playerbots.h"
 #include "Vehicle.h"
 
-SpellIdValue::SpellIdValue(PlayerbotAI* botAI) : CalculatedValue<uint32>(botAI, "spell id", 20 * 1000) {}
+namespace
+{
+// A name can match a rank chain and unrelated chainless spells. Always prefer the chained spell.
+bool IsBetterRank(SpellInfo const* candidate, SpellInfo const* best)
+{
+    if (candidate->IsRanked() != best->IsRanked())
+        return candidate->IsRanked();
+
+    return candidate->GetRank() > best->GetRank();
+}
+}
+
+SpellIdValue::SpellIdValue(PlayerbotAI* botAI) : CalculatedValue<uint32>(botAI, "spell id", 20 * IN_MILLISECONDS) {}
 
 VehicleSpellIdValue::VehicleSpellIdValue(PlayerbotAI* botAI) : CalculatedValue<uint32>(botAI, "vehicle spell id") {}
 
@@ -30,7 +42,7 @@ uint32 SpellIdValue::Calculate()
 
     wstrToLower(wnamepart);
     char firstSymbol = tolower(namepart[0]);
-    int spellLength = wnamepart.length();
+    size_t spellLength = wnamepart.length();
 
     LocaleConstant loc = LOCALE_enUS;
 
@@ -93,74 +105,15 @@ uint32 SpellIdValue::Calculate()
         }
     }
 
-    if (spellIds.empty())
-        return 0;
-
-    int32 saveMana = (int32)round(AI_VALUE(double, "mana save level"));
-    uint32 rank = 1;
-    uint32 highestRank = 0;
-    uint32 highestSpellId = 0;
-    uint32 lowestRank = 0;
-    uint32 lowestSpellId = 0;
-    if (saveMana <= 1)
+    SpellInfo const* best = nullptr;
+    for (uint32 spellId : spellIds)
     {
-        for (auto it = spellIds.rbegin(); it != spellIds.rend(); ++it)
-        {
-            auto spellId = *it;
-            const SpellInfo* pSpellInfo = sSpellMgr->GetSpellInfo(spellId);
-            if (!pSpellInfo)
-                continue;
-
-            std::string spellName = pSpellInfo->Rank[0];
-
-            // For atoi, the input string has to start with a digit, so lets search for the first digit
-            size_t i = 0;
-            for (; i < spellName.length(); i++)
-            {
-                if (isdigit(spellName[i]))
-                    break;
-            }
-
-            // remove the first chars, which aren't digits
-            spellName = spellName.substr(i, spellName.length() - i);
-
-            // convert the remaining text to an integer
-            int id = atoi(spellName.c_str());
-
-            if (!id)
-            {
-                highestSpellId = spellId;
-                continue;
-            }
-
-            if (!highestRank || id > highestRank)
-            {
-                highestRank = id;
-                highestSpellId = spellId;
-            }
-
-            if (!lowestRank || (lowestRank && id < lowestRank))
-            {
-                lowestRank = id;
-                lowestSpellId = spellId;
-            }
-        }
-    }
-    else
-    {
-        for (auto it = spellIds.rbegin(); it != spellIds.rend(); ++it)
-        {
-            auto spellId = *it;
-            if (!highestSpellId)
-                highestSpellId = spellId;
-            if (saveMana == rank)
-                return spellId;
-            lowestSpellId = spellId;
-            rank++;
-        }
+        SpellInfo const* spellInfo = sSpellMgr->GetSpellInfo(spellId);
+        if (spellInfo && (!best || IsBetterRank(spellInfo, best)))
+            best = spellInfo;
     }
 
-    return saveMana > 1 ? lowestSpellId : highestSpellId;
+    return best ? best->Id : 0;
 }
 
 uint32 VehicleSpellIdValue::Calculate()
@@ -192,7 +145,7 @@ uint32 VehicleSpellIdValue::Calculate()
 
     wstrToLower(wnamepart);
     char firstSymbol = tolower(namepart[0]);
-    int spellLength = wnamepart.length();
+    size_t spellLength = wnamepart.length();
 
     const int loc = LocaleConstant::LOCALE_enUS;
 

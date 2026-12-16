@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_ITEMUSAGEVALUE_H
@@ -9,6 +10,7 @@
 #include "NamedObjectContext.h"
 #include "Value.h"
 
+class Bag;
 class Item;
 class Player;
 class PlayerbotAI;
@@ -49,20 +51,29 @@ public:
 protected:
     ItemUsage QueryItemUsageForEquip(ItemTemplate const* proto, int32 randomPropertyId = 0);
     ItemUsage QueryItemUsageForAmmo(ItemTemplate const* proto);
+    ItemUsage QueryItemUsageForQuiver(ItemTemplate const* proto);
     ParsedItemUsage GetItemIdFromQualifier();
 
 private:
     uint32 GetSmallestBagSize();
     bool IsItemUsefulForQuest(Player* player, ItemTemplate const* proto);
+    bool IsStartQuestItemUsefulFor(Player* player, ItemTemplate const* proto);
     bool IsItemNeededForSkill(ItemTemplate const* proto);
     bool IsItemUsefulForSkill(ItemTemplate const* proto);
-    bool IsItemNeededForUsefullSpell(ItemTemplate const* proto, bool checkAllReagents = false);
+    bool IsItemNeededForClassSpell(ItemTemplate const* proto);
+    /** True for temporary weapon enhancements (stones, oils, poisons). */
+    bool IsTemporaryWeaponEnchantment(ItemTemplate const* proto);
     bool HasItemsNeededForSpell(uint32 spellId, ItemTemplate const* proto);
     Item* CurrentItem(ItemTemplate const* proto);
     float CurrentStacks(ItemTemplate const* proto);
     float BetterStacks(ItemTemplate const* proto, std::string const usageType = "");
 
 public:
+    bool IsItemNeededForUsefullSpell(ItemTemplate const* proto, bool checkAllReagents = false);
+    /** True if this poison is the highest item level of its family (use-spell SpellFamilyFlags). */
+    bool IsBestPoison(ItemTemplate const* proto);
+
+    static Bag* GetEquippedQuiver(Player* bot);
     static std::vector<uint32> SpellsUsingItem(uint32 itemId, Player* bot);
     static bool SpellGivesSkillUp(uint32 spellId, Player* bot);
 

@@ -1,15 +1,16 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "MageActions.h"
-#include <cmath>
-#include "UseItemAction.h"
 #include "PlayerbotAIConfig.h"
 #include "Playerbots.h"
 #include "ServerFacade.h"
 #include "SharedDefines.h"
+#include "UseItemAction.h"
+#include <cmath>
 
 std::vector<NextAction> CastMoltenArmorAction::getAlternatives()
 {
@@ -99,6 +100,9 @@ bool CastDragonsBreathAction::isUseful()
 
 bool CastBlastWaveAction::isUseful()
 {
+    if (!CastKnockbackSpellAction::isUseful())
+        return false;
+
     Unit* target = AI_VALUE(Unit*, "current target");
     if (!target)
         return false;
@@ -120,7 +124,7 @@ Unit* CastFocusMagicOnPartyAction::GetTarget()
     {
         Player* member = ref->GetSource();
         if (!member || member == bot || !member->IsAlive() || member->GetMap() != bot->GetMap() ||
-            bot->GetDistance(member) > sPlayerbotAIConfig.spellDistance || member->HasAura(54646))  // Focus Magic
+            bot->GetDistance(member) > sPlayerbotAIConfig.SpellDistance || member->HasAura(54646))  // Focus Magic
         {
             continue;
         }
@@ -128,10 +132,10 @@ Unit* CastFocusMagicOnPartyAction::GetTarget()
         if (member->getClass() == CLASS_MAGE)
             return member;
 
-        if (!casterDps && botAI->IsCaster(member) && botAI->IsDps(member))
+        if (!casterDps && PlayerbotAI::IsCaster(member) && PlayerbotAI::IsDps(member))
             casterDps = member;
 
-        if (!healer && botAI->IsHeal(member))
+        if (!healer && PlayerbotAI::IsHeal(member))
             healer = member;
 
         if (!target)

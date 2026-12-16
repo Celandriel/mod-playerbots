@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_ENEMYPLAYERVALUE_H
@@ -16,7 +17,7 @@ class Unit;
 class NearestEnemyPlayersValue : public PossibleTargetsValue
 {
 public:
-    NearestEnemyPlayersValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.grindDistance)
+    NearestEnemyPlayersValue(PlayerbotAI* botAI, float range = sPlayerbotAIConfig.GrindDistance)
         : PossibleTargetsValue(botAI, "nearest enemy players", range)
     {
     }
@@ -29,7 +30,7 @@ class EnemyPlayerValue : public UnitCalculatedValue
 {
 public:
     EnemyPlayerValue(PlayerbotAI* botAI, std::string const name = "enemy player")
-        : UnitCalculatedValue(botAI, name, 1 * 1000)
+        : UnitCalculatedValue(botAI, name, 1 * IN_MILLISECONDS)
     {
     }
 

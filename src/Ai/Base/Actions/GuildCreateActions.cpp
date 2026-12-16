@@ -1,14 +1,16 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "GuildCreateActions.h"
-
 #include "ArenaTeam.h"
 #include "BudgetValues.h"
 #include "Event.h"
 #include "GuildMgr.h"
+#include "PlayerbotOperations.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "RandomPlayerbotFactory.h"
 #include "ServerFacade.h"
@@ -53,7 +55,9 @@ bool BuyPetitionAction::Execute(Event /*event*/)
         data << uint32(0);  // index
         data << uint32(0);
 
-        bot->GetSession()->HandlePetitionBuyOpcode(data);
+        // The petition handlers are not map-thread safe; the session queue runs
+        // them on the world thread.
+        bot->GetSession()->QueuePacket(new WorldPacket(data));
 
         return true;
     }
@@ -137,7 +141,7 @@ bool PetitionOfferAction::Execute(Event event)
         return false;
     }
 
-    bot->GetSession()->HandleOfferPetitionOpcode(data);
+    bot->GetSession()->QueuePacket(new WorldPacket(data));
 
     result = CharacterDatabase.Query("SELECT playerguid FROM petition_sign WHERE petitionguid = {}",
                                      petitions.front()->GetGUID().GetCounter());
@@ -173,20 +177,20 @@ bool PetitionOfferNearbyAction::Execute(Event /*event*/)
         if (botAI)
         {
             /*
-            if (botAI->GetGrouperType() == SOLO && !botAI->HasRealPlayerMaster()) //Do not invite solo players.
+            if (botAI->GetGrouperType() == SOLO && !botAI->HasGameClientMaster())   // Do not invite solo players.
                 continue;
 
             */
-            if (botAI->HasActivePlayerMaster())  // Do not invite alts of active players.
+            if (IsRealPlayer(botAI->GetMaster()))   // Do not invite bots that belong to an active player.
                 continue;
         }
         else
         {
-            if (!sPlayerbotAIConfig.randomBotGroupNearby)
+            if (!sPlayerbotAIConfig.RandomBotGroupNearby)
                 return false;
         }
 
-        if (ServerFacade::instance().GetDistance2d(bot, player) > sPlayerbotAIConfig.sightDistance)
+        if (ServerFacade::instance().GetDistance2d(bot, player) > sPlayerbotAIConfig.SightDistance)
             continue;
 
         // Parse rpg target to quest action.
@@ -222,45 +226,22 @@ bool PetitionTurnInAction::Execute(Event /*event*/)
         if (!pCreature)
             continue;
 
-        WorldPacket data(CMSG_TURN_IN_PETITION, 8);
-
         Item* petition = petitions.front();
 
         if (!petition)
             return false;
 
-        data << petition->GetGUID();
-
-        bot->GetSession()->HandleTurnInPetitionOpcode(data);
-
-        if (bot->GetGuildId())
-        {
-            // Ensure that bot has at least 10g for HandleSetEmblem can be managed core side
-            // (EMBLEM_PRICE = 10 * GOLD in core)
-            static constexpr uint32 REQUIRED = 10 * GOLD;
-            uint32 have = bot->GetMoney();               // actual money earned by bot in copper
-            if (have < REQUIRED)
-            {
-                bot->ModifyMoney(int32(REQUIRED - have)); // add only the missing amount to bot to reach 10g
-            }
-
-            Guild* guild = sGuildMgr->GetGuildById(bot->GetGuildId());
-
-            uint32 st, cl, br, bc, bg;
-            bg = urand(0, 51);
-            bc = urand(0, 17);
-            cl = urand(0, 17);
-            br = urand(0, 7);
-            st = urand(0, 180);
-            EmblemInfo emblemInfo(st, cl, br, bc, bg);
-
-            guild->HandleSetEmblem(emblemInfo); // official core handling
-
-            // LANG_GUILD_VETERAN -> can invite
-            guild->HandleSetRankInfo(2, GR_RIGHT_GCHATLISTEN | GR_RIGHT_GCHATSPEAK | GR_RIGHT_INVITE);
-        }
-
-        return true;
+        // The handler creates the guild and the follow-up depends on it, so both
+        // run together on the world thread.
+        uint32 st, cl, br, bc, bg;
+        bg = urand(0, 51);
+        bc = urand(0, 17);
+        cl = urand(0, 17);
+        br = urand(0, 7);
+        st = urand(0, 180);
+        EmblemInfo emblem(st, cl, br, bc, bg);
+        auto op = std::make_unique<GuildTurnInOperation>(bot->GetGUID(), petition->GetGUID(), emblem);
+        return PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(op));
     }
 
     TravelTarget* oldTarget = context->GetValue<TravelTarget*>("travel target")->Get();

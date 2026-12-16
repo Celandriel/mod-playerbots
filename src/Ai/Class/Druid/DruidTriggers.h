@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_DRUIDTRIGGERS_H
@@ -8,28 +9,30 @@
 
 #include "CureTriggers.h"
 #include "GenericTriggers.h"
-#include "RtiTriggers.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
+#include "RtiTriggers.h"
 #include "SharedDefines.h"
 #include "Trigger.h"
 #include <set>
 
-constexpr uint32 AURA_OMEN_OF_CLARITY = 16864;
+inline constexpr uint32 AURA_OMEN_OF_CLARITY = 16864;
+inline constexpr uint32 SPELL_TREE_OF_LIFE = 33891;
 
 class PlayerbotAI;
 
 class MarkOfTheWildOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
-    MarkOfTheWildOnPartyTrigger(PlayerbotAI* botAI) : BuffOnPartyTrigger(botAI, "mark of the wild", 4 * 2000) {}
+    MarkOfTheWildOnPartyTrigger(PlayerbotAI* botAI)
+        : BuffOnPartyTrigger(botAI, "mark of the wild", 8 * IN_MILLISECONDS) {}
 };
 
 class MarkOfTheWildTrigger : public BuffTrigger
 {
 public:
-    MarkOfTheWildTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "mark of the wild", 4 * 2000) {}
+    MarkOfTheWildTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "mark of the wild", 8 * IN_MILLISECONDS) {}
 
     bool IsActive() override;
 };
@@ -37,7 +40,7 @@ public:
 class ThornsOnPartyTrigger : public BuffOnPartyTrigger
 {
 public:
-    ThornsOnPartyTrigger(PlayerbotAI* botAI) : BuffOnPartyTrigger(botAI, "thorns", 2 * 2000) {}
+    ThornsOnPartyTrigger(PlayerbotAI* botAI) : BuffOnPartyTrigger(botAI, "thorns", 4 * IN_MILLISECONDS) {}
 
     bool IsActive() override;
 };
@@ -45,13 +48,13 @@ public:
 class ThornsOnMainTankTrigger : public BuffOnMainTankTrigger
 {
 public:
-    ThornsOnMainTankTrigger(PlayerbotAI* botAI) : BuffOnMainTankTrigger(botAI, "thorns", false, 2 * 2000) {}
+    ThornsOnMainTankTrigger(PlayerbotAI* botAI) : BuffOnMainTankTrigger(botAI, "thorns", false, 4 * IN_MILLISECONDS) {}
 };
 
 class ThornsTrigger : public BuffTrigger
 {
 public:
-    ThornsTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "thorns", 2 * 2000) {}
+    ThornsTrigger(PlayerbotAI* botAI) : BuffTrigger(botAI, "thorns", 4 * IN_MILLISECONDS) {}
 
     bool IsActive() override;
 };
@@ -278,8 +281,8 @@ public:
 class DruidPartyMemberRemoveCurseTrigger : public PartyMemberNeedCureTrigger
 {
 public:
-    DruidPartyMemberRemoveCurseTrigger(PlayerbotAI* ai)
-        : PartyMemberNeedCureTrigger(ai, "druid remove curse", DISPEL_CURSE)
+    DruidPartyMemberRemoveCurseTrigger(PlayerbotAI* botAI)
+        : PartyMemberNeedCureTrigger(botAI, "druid remove curse", DISPEL_CURSE)
     {
     }
 };
@@ -352,7 +355,7 @@ public:
 class MangleCatTrigger : public DebuffTrigger
 {
 public:
-    MangleCatTrigger(PlayerbotAI* ai) : DebuffTrigger(ai, "mangle (cat)", 1, false, 0.0f) {}
+    MangleCatTrigger(PlayerbotAI* botAI) : DebuffTrigger(botAI, "mangle (cat)", 1, false, 0.0f) {}
     bool IsActive() override
     {
         if (botAI->HasAura("prowl", bot))
@@ -365,7 +368,7 @@ public:
 class FerociousBiteTimeTrigger : public Trigger
 {
 public:
-    FerociousBiteTimeTrigger(PlayerbotAI* ai) : Trigger(ai, "ferocious bite time") {}
+    FerociousBiteTimeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ferocious bite time") {}
     bool IsActive() override
     {
         Unit* target = AI_VALUE(Unit*, "current target");
@@ -440,6 +443,30 @@ public:
     {
         return !botAI->HasStrategy("healer dps", BOT_STATE_COMBAT);
     }
+};
+
+// Blanketing and healer dps compete for a druid in tree form, so healer dps does not take effect
+// for a grouped resto druid with tree form.
+class HealerShouldAttackAndNotBlanketingTrigger : public HealerShouldAttackTrigger
+{
+public:
+    HealerShouldAttackAndNotBlanketingTrigger(PlayerbotAI* botAI) : HealerShouldAttackTrigger(botAI) {}
+
+    std::string const getName() override { return "healer should attack and not blanketing"; }
+    bool IsActive() override;
+};
+
+class BlanketHotTrigger : public Trigger
+{
+public:
+    BlanketHotTrigger(PlayerbotAI* botAI, std::string const& name, std::string const& spell)
+        : Trigger(botAI, name), _spell(spell) {}
+
+    Unit* GetTarget() override;
+    bool IsActive() override;
+
+private:
+    std::string _spell;
 };
 
 class ProwlTrigger : public Trigger

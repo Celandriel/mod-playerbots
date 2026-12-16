@@ -1,15 +1,19 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "VHMultipliers.h"
-#include "VHActions.h"
-#include "GenericSpellActions.h"
 #include "ChooseTargetActions.h"
-#include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
+#include "VHActions.h"
 #include "VHTriggers.h"
-#include "Action.h"
 
 float ErekemMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "erekem");
-    if (!boss || !botAI->IsDps(bot)) { return 1.0f; }
+    if (!FindThreatTarget(bot, "erekem") || !PlayerbotAI::IsDps(bot)) { return 1.0f; }
 
     if (dynamic_cast<DpsAssistAction*>(action))
     {
@@ -24,8 +28,7 @@ float ErekemMultiplier::GetValue(Action* action)
 
 float IchoronMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ichoron");
-    if (!boss) { return 1.0f; }
+    if (!FindThreatTarget(bot, "ichoron")) { return 1.0f; }
 
     if (dynamic_cast<DpsAssistAction*>(action)
         || dynamic_cast<TankAssistAction*>(action)
@@ -38,7 +41,7 @@ float IchoronMultiplier::GetValue(Action* action)
 
 float ZuramatMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "zuramat the obliterator");
+    Unit* boss = FindThreatTarget(bot, "zuramat the obliterator");
     if (!boss) { return 1.0f; }
 
     if (bot->HasAura(SPELL_VOID_SHIFTED))

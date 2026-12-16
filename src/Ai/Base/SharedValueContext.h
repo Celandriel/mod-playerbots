@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_SHAREDVALUECONTEXT_H
@@ -60,12 +61,11 @@ private:
 
         creators["entry quest relation"] = &SharedValueContext::entry_quest_relation;
         creators["quest guidp map"] = &SharedValueContext::quest_guidp_map;
-        creators["quest givers"] = &SharedValueContext::quest_givers;
     }
     ~SharedValueContext() = default;
 
-    SharedValueContext(const SharedValueContext&) = delete;
-    SharedValueContext& operator=(const SharedValueContext&) = delete;
+    SharedValueContext(SharedValueContext const&) = delete;
+    SharedValueContext& operator=(SharedValueContext const&) = delete;
 
     SharedValueContext(SharedValueContext&&) = delete;
     SharedValueContext& operator=(SharedValueContext&&) = delete;
@@ -77,7 +77,6 @@ private:
 
     static UntypedValue* entry_quest_relation(PlayerbotAI* botAI) { return new EntryQuestRelationMapValue(botAI); }
     static UntypedValue* quest_guidp_map(PlayerbotAI* botAI) { return new QuestGuidpMapValue(botAI); }
-    static UntypedValue* quest_givers(PlayerbotAI* botAI) { return new QuestGiversValue(botAI); }
 
 };
 

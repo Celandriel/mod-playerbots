@@ -1,10 +1,16 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_OCMULTIPLIERS_H
 #define PLAYERBOTS_OCMULTIPLIERS_H
 
 #include "Multiplier.h"
 #include "Unit.h"
 
-const float uromCoords[4][4] =
+float const uromCoords[4][4] =
 {   // Platform coordinates
     {1177.47f, 937.722f, 527.405f, 2.21657f},
     {968.66f, 1042.53f, 527.32f, 0.077f},
@@ -14,40 +20,32 @@ const float uromCoords[4][4] =
 
 class MountingDrakeMultiplier : public Multiplier
 {
-    public:
-        MountingDrakeMultiplier(PlayerbotAI* ai) : Multiplier(ai, "mounting drake") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    MountingDrakeMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "mounting drake") {}
+    float GetValue(Action* action) override;
 };
 
 class OccFlyingMultiplier : public Multiplier
 {
-    public:
-        OccFlyingMultiplier(PlayerbotAI* ai) : Multiplier(ai, "occ flying drake") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    OccFlyingMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "occ flying drake") {}
+    float GetValue(Action* action) override;
 };
 
 class UromMultiplier : public Multiplier
 {
-    public:
-        UromMultiplier(PlayerbotAI* ai) : Multiplier(ai, "mage-lord urom") {}
-
-    public:
-        virtual float GetValue(Action* action);
-    protected:
-        uint8 GetPhaseByCurrentPosition(Unit* boss);
+public:
+    UromMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "mage-lord urom") {}
+    float GetValue(Action* action) override;
+protected:
+    uint8 GetPhaseByCurrentPosition(Unit* boss);
 };
 
 class EregosMultiplier : public Multiplier
 {
-    public:
-        EregosMultiplier(PlayerbotAI* ai) : Multiplier(ai, "ley-guardian eregos") {}
-
-    public:
-        virtual float GetValue(Action* action);
+public:
+    EregosMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "ley-guardian eregos") {}
+    float GetValue(Action* action) override;
 };
 
 #endif

@@ -1,22 +1,15 @@
 /*
- * This program is free software; you can redistribute it and/or modify it
- * under the terms of the GNU General Public License as published by the
- * Free Software Foundation; either version 2 of the License, or (at your
- * option) any later version.
- *
- * This program is distributed in the hope that it will be useful, but WITHOUT
- * ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
- * FITNESS FOR A PARTICULAR PURPOSE. See the GNU General Public License for
- * more details.
- *
- * You should have received a copy of the GNU General Public License along
- * with this program. If not, see <http://www.gnu.org/licenses/>.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "BattleGroundTactics.h"
 #include "Chat.h"
+#include "ChatCommandTags.h"
 #include "GuildTaskMgr.h"
 #include "PerfMonitor.h"
+#include "PlayerbotAI.h"
 #include "PlayerbotMgr.h"
 #include "RandomPlayerbotMgr.h"
 #include "ScriptMgr.h"
@@ -48,6 +41,8 @@ public:
 
         static ChatCommandTable playerbotsCommandTable = {
             {"bot", HandlePlayerbotCommand, SEC_PLAYER, Console::No},
+            {"exec", HandleExecCommand, SEC_GAMEMASTER, Console::Yes},
+            {"inspect", HandleInspectCommand, SEC_GAMEMASTER, Console::Yes},
             {"gtask", HandleGuildTaskCommand, SEC_GAMEMASTER, Console::Yes},
             {"pmon", HandlePerfMonCommand, SEC_GAMEMASTER, Console::Yes},
             {"rndbot", HandleRandomPlayerbotCommand, SEC_GAMEMASTER, Console::Yes},
@@ -68,6 +63,55 @@ public:
         return PlayerbotMgr::HandlePlayerbotMgrCommand(handler, args);
     }
 
+    // Sends its own error so the core does not append its generic help text.
+    static PlayerbotAI* GetOnlineBotAI(ChatHandler* handler, PlayerIdentifier const& target)
+    {
+        Player* player = target.GetConnectedPlayer();
+        PlayerbotAI* botAI = player ? PlayerbotsMgr::instance().GetPlayerbotAI(player) : nullptr;
+        if (!botAI)
+            handler->SendErrorMessage("{} is not an online bot", target.GetName());
+        return botAI;
+    }
+
+    // From the console or SOAP there is no player object to send the command, so the bot sends it to itself.
+    // The bot's security check always lets a bot command itself.
+    static bool HandleExecCommand(ChatHandler* handler, PlayerIdentifier target, Tail command)
+    {
+        PlayerbotAI* botAI = GetOnlineBotAI(handler, target);
+        if (!botAI)
+            return false;
+
+        if (command.empty())
+        {
+            handler->SendErrorMessage("Usage: .playerbots exec <bot> <command> (state-changing commands; "
+                                      "query replies go to the bot's master - use inspect)");
+            return false;
+        }
+
+        Player* from = handler->GetSession() ? handler->GetSession()->GetPlayer() : botAI->GetBot();
+        botAI->HandleCommand(CHAT_MSG_WHISPER, std::string(command), from);
+        handler->PSendSysMessage("{}: '{}' sent", target.GetName(), std::string(command));
+        return true;
+    }
+
+    static bool HandleInspectCommand(ChatHandler* handler, PlayerIdentifier target, Tail command)
+    {
+        PlayerbotAI* botAI = GetOnlineBotAI(handler, target);
+        if (!botAI)
+            return false;
+
+        if (command.empty())
+        {
+            handler->SendErrorMessage("Usage: .playerbots inspect <bot> <query> (state, position, tpos, "
+                                      "movement, target, hp, strategy, action, values, travel, budget)");
+            return false;
+        }
+
+        std::string const result = botAI->HandleRemoteCommand(std::string(command));
+        handler->PSendSysMessage("{}: {}", target.GetName(), result.empty() ? "<empty>" : result);
+        return true;
+    }
+
     static bool HandleRandomPlayerbotCommand(ChatHandler* handler, char const* args)
     {
         return RandomPlayerbotMgr::HandlePlayerbotConsoleCommand(handler, args);
@@ -78,7 +122,7 @@ public:
         return GuildTaskMgr::HandleConsoleCommand(handler, args);
     }
 
-    static bool HandlePerfMonCommand(ChatHandler* handler, char const* args)
+    static bool HandlePerfMonCommand(ChatHandler* /*handler*/, char const* args)
     {
         if (!strcmp(args, "reset"))
         {
@@ -89,19 +133,21 @@ public:
         if (!strcmp(args, "tick"))
         {
             sPerfMonitor.PrintStats(true, false);
+            sPerfMonitor.DumpJson(true);
             return true;
         }
 
         if (!strcmp(args, "stack"))
         {
             sPerfMonitor.PrintStats(false, true);
+            sPerfMonitor.DumpJson(false);
             return true;
         }
 
         if (!strcmp(args, "toggle"))
         {
-            sPlayerbotAIConfig.perfMonEnabled = !sPlayerbotAIConfig.perfMonEnabled;
-            if (sPlayerbotAIConfig.perfMonEnabled)
+            sPlayerbotAIConfig.PerfMonEnabled = !sPlayerbotAIConfig.PerfMonEnabled;
+            if (sPlayerbotAIConfig.PerfMonEnabled)
                 LOG_INFO("playerbots", "Performance monitor enabled");
             else
                 LOG_INFO("playerbots", "Performance monitor disabled");
@@ -109,6 +155,7 @@ public:
         }
 
         sPerfMonitor.PrintStats();
+        sPerfMonitor.DumpJson(false);
         return true;
     }
 

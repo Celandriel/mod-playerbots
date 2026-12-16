@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_USEITEMACTION_H
@@ -16,17 +17,19 @@ class Unit;
 class UseItemAction : public Action
 {
 public:
-    UseItemAction(PlayerbotAI* botAI, std::string const name = "use", bool selfOnly = false)
-        : Action(botAI, name), selfOnly(selfOnly)
+    UseItemAction(PlayerbotAI* botAI, std::string const name = "use", bool selfOnly = false,
+                  std::string const itemName = "")
+        : Action(botAI, name), itemName(itemName.empty() ? name : itemName), selfOnly(selfOnly)
     {
     }
 
     bool Execute(Event event) override;
     bool isPossible() override;
+    bool UseItemOnGameObject(Item* item, ObjectGuid go);
 
 protected:
+    std::string itemName;
     bool UseItemAuto(Item* item);
-    bool UseItemOnGameObject(Item* item, ObjectGuid go);
     bool UseItemOnItem(Item* item, Item* itemTarget);
     bool UseItem(Item* item, ObjectGuid go, Item* itemTarget, Unit* unitTarget = nullptr);
     bool UseGameObject(ObjectGuid guid);
@@ -83,10 +86,10 @@ public:
     bool isPossible() override;
 };
 
-class UseRandomQuestItem : public UseItemAction
+class UseStartQuestItem : public UseItemAction
 {
 public:
-    UseRandomQuestItem(PlayerbotAI* botAI) : UseItemAction(botAI, "random quest item", true) {}
+    UseStartQuestItem(PlayerbotAI* botAI) : UseItemAction(botAI, "start quest item", true) {}
 
     bool Execute(Event event) override;
     bool isUseful() override;

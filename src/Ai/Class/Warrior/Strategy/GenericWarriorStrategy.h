@@ -1,11 +1,13 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_GENERICWARRIORSTRATEGY_H
 #define PLAYERBOTS_GENERICWARRIORSTRATEGY_H
 
+#include "Action.h"
 #include "CombatStrategy.h"
 
 class PlayerbotAI;
@@ -39,7 +41,6 @@ public:
         creators["shield block"] = &shield_block;
         creators["disarm"] = &disarm;
         creators["shield wall"] = &shield_wall;
-        creators["intervene"] = &intervene;
     }
 
 private:
@@ -174,16 +175,6 @@ private:
         );
     }
 
-    static ActionNode* intervene([[maybe_unused]] PlayerbotAI* botAI)
-    {
-        return new ActionNode(
-            "intervene",
-            /*P*/ { NextAction("defensive stance") },
-            /*A*/ {},
-            /*C*/ {}
-        );
-    }
-
     static ActionNode* mortal_strike([[maybe_unused]] PlayerbotAI* botAI)
     {
         return new ActionNode(
@@ -224,10 +215,10 @@ public:
     std::string const getName() override { return "warrior"; }
 };
 
-class WarrirorAoeStrategy : public CombatStrategy
+class WarriorAoeStrategy : public CombatStrategy
 {
 public:
-    WarrirorAoeStrategy(PlayerbotAI* botAI);
+    WarriorAoeStrategy(PlayerbotAI* botAI);
 
     void InitTriggers(std::vector<TriggerNode*>& triggers) override;
     std::string const getName() override { return "aoe"; }

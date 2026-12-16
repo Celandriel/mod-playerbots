@@ -1,19 +1,21 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_CHATHELPER_H
 #define PLAYERBOTS_CHATHELPER_H
 
-#include <map>
-
 #include "Common.h"
 #include "ObjectGuid.h"
 #include "PlayerbotAIAware.h"
 #include "SharedDefines.h"
+#include <map>
+#include <vector>
 
 class GameObject;
+class Item;
 class Quest;
 class Player;
 class PlayerbotAI;
@@ -40,12 +42,14 @@ public:
     static ItemIds parseItems(std::string const text);
     static ItemWithRandomProperty parseItemWithRandomProperty(std::string const text);
     uint32 parseSpell(std::string const text);
-    static std::string parseValue(const std::string& type, const std::string& text);
+    static std::string parseValue(std::string const& type, std::string const& text);
 
     static std::string const FormatQuest(Quest const* quest);
     static std::string const FormatItem(ItemTemplate const* proto, uint32 count = 0, uint32 total = 0);
+    static std::string const FormatItem(Item const* item, uint32 count = 0, uint32 total = 0);
     static std::string const FormatQItem(uint32 itemId);
     static std::string const FormatSpell(SpellInfo const* spellInfo);
+    static std::string const FormatProfessionLink(Player* player, uint32 skill);
     static std::string const FormatGameobject(GameObject* go);
     static std::string const FormatWorldobject(WorldObject* wo);
     static std::string const FormatWorldEntry(int32 entry);
@@ -62,6 +66,7 @@ public:
     static std::string const FormatBoolean(bool flag);
 
     static uint32 parseItemQuality(std::string const text);
+    static std::string const FormatItemQuality(uint32 quality);
     static bool parseItemClass(std::string const text, uint32* itemClass, uint32* itemSubClass);
     static uint32 parseSlot(std::string const text);
     uint32 parseSkill(std::string const text);
@@ -70,10 +75,13 @@ public:
 
     void eraseAllSubStr(std::string& mainStr, std::string const toErase);
 
-    static std::set<uint32> ExtractAllQuestIds(const std::string& text);
-    static std::set<uint32> ExtractAllItemIds(const std::string& text);
+    static std::set<uint32> ExtractAllQuestIds(std::string const& text);
+    static std::set<uint32> ExtractAllItemIds(std::string const& text);
 
 private:
+    static std::string const GetItemName(ItemTemplate const* proto, int32 randomPropertyId = 0);
+    static std::string EncodeRecipeBits(std::vector<bool> const& known);
+
     static std::map<std::string, uint32> consumableSubClasses;
     static std::map<std::string, uint32> tradeSubClasses;
     static std::map<std::string, uint32> itemQualities;

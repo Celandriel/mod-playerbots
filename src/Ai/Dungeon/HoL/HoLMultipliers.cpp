@@ -1,17 +1,24 @@
-#include "HoLMultipliers.h"
-#include "HoLActions.h"
-#include "GenericSpellActions.h"
-#include "ChooseTargetActions.h"
-#include "MovementActions.h"
-#include "HoLTriggers.h"
-#include "Action.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
 
+#include "HoLMultipliers.h"
+#include "Action.h"
+#include "ChooseTargetActions.h"
+#include "GenericSpellActions.h"
+#include "HoLActions.h"
+#include "HoLTriggers.h"
+#include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 #include "WarriorActions.h"
 
 float BjarngrimMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "general bjarngrim");
-    if (!boss || botAI->IsHeal(bot)) { return 1.0f; }
+    Unit* boss = FindThreatTarget(bot, "general bjarngrim");
+    if (!boss || PlayerbotAI::IsHeal(bot)) { return 1.0f; }
 
     if (boss->HasUnitState(UNIT_STATE_CASTING) && boss->FindCurrentSpellBySpellId(SPELL_WHIRLWIND_BJARNGRIM))
     {
@@ -23,7 +30,6 @@ float BjarngrimMultiplier::GetValue(Action* action)
 
     // Detect boss adds this way as sometimes they don't get added to threat table on dps bots,
     // and some dps just stand at range and don't engage the boss at all as they can't find the adds
-    // Unit* boss_add = AI_VALUE2(Unit*, "find target", "stormforged lieutenant");
     Unit* boss_add = nullptr;
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
@@ -37,7 +43,7 @@ float BjarngrimMultiplier::GetValue(Action* action)
         }
     }
 
-    if (!boss_add || botAI->IsTank(bot)) { return 1.0f; }
+    if (!boss_add || PlayerbotAI::IsTank(bot)) { return 1.0f; }
 
     if (dynamic_cast<DpsAssistAction*>(action))
     {
@@ -54,8 +60,7 @@ float BjarngrimMultiplier::GetValue(Action* action)
 
 float VolkhanMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "volkhan");
-    if (!boss || botAI->IsTank(bot) || botAI->IsHeal(bot)) { return 1.0f; }
+    if (!FindThreatTarget(bot, "volkhan") || !PlayerbotAI::IsDps(bot)) { return 1.0f; }
 
     if (dynamic_cast<DpsAssistAction*>(action))
     {
@@ -72,13 +77,12 @@ float VolkhanMultiplier::GetValue(Action* action)
 
 float IonarMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "ionar");
+    Unit* boss = FindThreatTarget(bot, "ionar");
     if (!boss) { return 1.0f; }
 
     // Check if the boss has dispersed into Sparks (not visible).
     if (!bot->CanSeeOrDetect(boss))
     {
-        // Block MovementActions except for specific exceptions.
         if (dynamic_cast<MovementAction*>(action)
             && !dynamic_cast<DispersePositionAction*>(action)
             && !dynamic_cast<StaticOverloadSpreadAction*>(action))
@@ -99,10 +103,9 @@ float IonarMultiplier::GetValue(Action* action)
 }
 float LokenMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "loken");
+    Unit* boss = FindThreatTarget(bot, "loken");
     if (!boss) { return 1.0f; }
 
-    // Prevent FleeAction from being executed.
     if (dynamic_cast<FleeAction*>(action)) { return 0.0f; }
 
     // Prevent MovementActions during Lightning Nova unless it's AvoidLightningNovaAction.
@@ -121,5 +124,5 @@ float LokenMultiplier::GetValue(Action* action)
         }
     }
 
-    return 1.0f; // Default multiplier value for other cases.
+    return 1.0f;
 }

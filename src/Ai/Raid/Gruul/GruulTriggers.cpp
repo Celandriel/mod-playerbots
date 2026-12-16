@@ -1,118 +1,142 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "GruulTriggers.h"
+#include "EncounterHelpers.h"
 #include "GruulHelpers.h"
 #include "Playerbots.h"
 
-using namespace GruulsLairHelpers;
+using namespace GruulHelpers;
+using namespace EncounterHelpers;
 
-// High King Maulgar Triggers
+// Shared
 
-bool HighKingMaulgarBossEngagedByMainTankTrigger::IsActive()
+bool GruulsLairNoEncounterInProgressTrigger::IsActive()
 {
-    return botAI->IsMainTank(bot) &&
-           AI_VALUE2(Unit*, "find target", "high king maulgar");
+    return !IsEncounterInProgress(bot, GRUUL_MAP_ID);
 }
 
-bool HighKingMaulgarOlmEngagedByFirstAssistTankTrigger::IsActive()
+bool GruulsLairClassRolesShouldBeAssignedTrigger::IsActive()
 {
-    return botAI->IsAssistTankOfIndex(bot, 0, false) &&
-           AI_VALUE2(Unit*, "find target", "olm the summoner");
+    return IsMechanicTrackerBot(bot, GRUUL_MAP_ID);
 }
 
-bool HighKingMaulgarBlindeyeEngagedBySecondAssistTankTrigger::IsActive()
+// High King Maulgar <Lord of the Ogres>
+
+bool HighKingMaulgarThreeOgresNeedMeleeTanksTrigger::IsActiveInEncounter()
 {
-    return botAI->IsAssistTankOfIndex(bot, 1, false) &&
-           AI_VALUE2(Unit*, "find target", "blindeye the seer");
+    if (IsBlindeyeTank(bot))
+        return GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
+
+    if (IsOlmTank(bot))
+        return GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
+
+    return IsMaulgarTank(bot);
 }
 
-bool HighKingMaulgarKroshEngagedByMageTankTrigger::IsActive()
+bool HighKingMaulgarKroshNeedsMageTankTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_MAGE &&
-           AI_VALUE2(Unit*, "find target", "krosh firehand") &&
-           GetKroshMageTank(bot) == bot;
+    return IsKroshMageTank(botAI) && GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
 }
 
-bool HighKingMaulgarKigglerEngagedByMoonkinTankTrigger::IsActive()
+bool HighKingMaulgarKigglerNeedsMoonkinTankTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_DRUID &&
-           AI_VALUE2(Unit*, "find target", "kiggler the crazed") &&
-           GetKigglerMoonkinTank(bot) == bot;
+    return IsKigglerMoonkinTank(botAI) &&
+        GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
 }
 
-bool HighKingMaulgarDeterminingKillOrderTrigger::IsActive()
+bool HighKingMaulgarShouldAssignDpsPriorityTrigger::IsActiveInEncounter()
 {
-    if (botAI->IsHeal(bot) || botAI->IsMainTank(bot))
-        return false;
+    if (PlayerbotAI::IsTank(bot))
+    {
+        if (IsMaulgarTank(bot))
+            return false;
 
-    Unit* maulgar = AI_VALUE2(Unit*, "find target", "high king maulgar");
-    if (!maulgar)
-        return false;
+        if (IsOlmTank(bot))
+            return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_OLM_THE_SUMMONER);
 
-    if (botAI->IsAssistTankOfIndex(bot, 0, false))
-        return !AI_VALUE2(Unit*, "find target", "olm the summoner");
+        if (IsBlindeyeTank(bot))
+            return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
 
-    if (botAI->IsAssistTankOfIndex(bot, 1, false))
-        return !AI_VALUE2(Unit*, "find target", "blindeye the seer");
+        return true;
+    }
 
-    if (bot->getClass() == CLASS_MAGE && GetKroshMageTank(bot) == bot)
-        return !AI_VALUE2(Unit*, "find target", "krosh firehand");
+    // Without its second parameter (bySpec), IsTank is true for a bot only if it has a strategy of
+    // STRATEGY_TYPE_TANK (i.e., the standard tank strategies). The mage and moonkin tanks don't, so
+    // they need their own checks.
+    if (IsKroshMageTank(botAI))
+        return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
 
-    if (bot->getClass() == CLASS_DRUID && GetKigglerMoonkinTank(bot) == bot)
-        return !AI_VALUE2(Unit*, "find target", "kiggler the crazed");
+    if (IsKigglerMoonkinTank(botAI))
+        return !GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KIGGLER_THE_CRAZED);
 
     return true;
 }
 
-bool HighKingMaulgarBossChannelingWhirlwindTrigger::IsActive()
+bool HighKingMaulgarChannelingWhirlwindTrigger::IsActiveInEncounter()
 {
-    Unit* maulgar = AI_VALUE2(Unit*, "find target", "high king maulgar");
-    if (!maulgar ||
-        !maulgar->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_WHIRLWIND)))
-    {
-        return false;
-    }
-
-    return !botAI->IsMainTank(bot);
-}
-
-bool HighKingMaulgarKroshCastsBlastWaveTrigger::IsActive()
-{
-    if (!AI_VALUE2(Unit*, "find target", "krosh firehand"))
+    Unit* maulgar = GetEncounterBoss();
+    if (!maulgar || !maulgar->HasAura(Id(GruulSpells::SPELL_WHIRLWIND)))
         return false;
 
-    return !botAI->IsTank(bot) && GetKroshMageTank(bot) != bot;
+    return !IsMaulgarTank(bot);
 }
 
-bool HighKingMaulgarWildFelStalkerSpawnedTrigger::IsActive()
+bool HighKingMaulgarShouldStandBackFromKroshTrigger::IsActiveInEncounter()
 {
-    return bot->getClass() == CLASS_WARLOCK &&
-           AI_VALUE2(Unit*, "find target", "wild fel stalker");
-}
-
-bool HighKingMaulgarPullingOgreCouncilTrigger::IsActive()
-{
-    if (bot->getClass() != CLASS_HUNTER)
+    if (PlayerbotAI::IsTank(bot) || IsKroshMageTank(botAI))
         return false;
 
-    Unit* blindeye = AI_VALUE2(Unit*, "find target", "blindeye the seer");
-    return blindeye && blindeye->GetHealthPct() > 80.0f;
+    return GetMaulgarCouncilMember(bot, GruulNpcs::NPC_KROSH_FIREHAND);
 }
 
-// Gruul the Dragonkiller Triggers
-
-bool GruulTheDragonkillerBossEngagedByTanksTrigger::IsActive()
+bool HighKingMaulgarWildFelStalkerSpawnedTrigger::IsActiveInEncounter()
 {
-    return botAI->IsTank(bot) &&
-           AI_VALUE2(Unit*, "find target", "gruul the dragonkiller");
+    return bot->getClass() == CLASS_WARLOCK && !GetWildFelStalkers(bot).empty();
 }
 
-bool GruulTheDragonkillerBossEngagedByRangedTrigger::IsActive()
+bool HighKingMaulgarHunterShouldMisdirectTrigger::IsActiveInEncounter()
 {
-    return botAI->IsRanged(bot) &&
-           AI_VALUE2(Unit*, "find target", "gruul the dragonkiller");
+    if (bot->getClass() != CLASS_HUNTER || !CanUseMisdirection(bot))
+        return false;
+
+    Unit* blindeye = GetMaulgarCouncilMember(bot, GruulNpcs::NPC_BLINDEYE_THE_SEER);
+    return blindeye && blindeye->GetHealthPct() > BLINDEYE_ENGAGED_HEALTH_PCT;
 }
 
-bool GruulTheDragonkillerIncomingShatterTrigger::IsActive()
+bool HighKingMaulgarPetShouldSwitchTargetTrigger::IsActiveInEncounter()
 {
-    return bot->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_GROUND_SLAM_1)) ||
-           bot->HasAura(static_cast<uint32>(GruulsLairSpells::SPELL_GROUND_SLAM_2));
+    Guardian* pet = bot->GetGuardianPet();
+    if (!pet || !pet->IsAlive() || pet->HasReactState(REACT_PASSIVE))
+        return false;
+
+    Unit* target = GetMaulgarPetTarget(bot, pet);
+    return target && pet->GetVictim() != target;
+}
+
+// Gruul the Dragonkiller
+
+bool GruulTheDragonkillerShouldBeTankedTrigger::IsActiveInEncounter()
+{
+    return PlayerbotAI::IsTank(bot);
+}
+
+bool GruulTheDragonkillerRangedShouldSpreadTrigger::IsActiveInEncounter()
+{
+    return PlayerbotAI::IsRanged(bot);
+}
+
+// The tank holding Gruul eats Cave Ins. Moving Gruul messes up the spread and endangers other bots.
+bool GruulTheDragonkillerBotInCaveInTrigger::IsActiveInEncounter()
+{
+    Unit* gruul = GetEncounterBoss();
+    return gruul && gruul->GetVictim() != bot && IsInCaveIn(botAI);
+}
+
+bool GruulTheDragonkillerIncomingShatterTrigger::IsActiveInEncounter()
+{
+    return HasGroundSlam(bot);
 }

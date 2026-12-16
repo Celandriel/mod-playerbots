@@ -1,22 +1,25 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_PLAYERBOTOPERATIONS_H
 #define PLAYERBOTS_PLAYERBOTOPERATIONS_H
 
+#include "ArenaTeamMgr.h"
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
-#include "Playerbots.h"
 #include "ObjectAccessor.h"
-#include "PlayerbotOperation.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
 #include "PlayerbotAIConfig.h"
 #include "PlayerbotMgr.h"
+#include "PlayerbotOperation.h"
 #include "PlayerbotRepository.h"
+#include "Playerbots.h"
+#include "RandomPlayerbotFactory.h"
 #include "RandomPlayerbotMgr.h"
 #include "UseMeetingStoneAction.h"
 #include "WorldSession.h"
@@ -76,7 +79,7 @@ public:
         if (group->AddMember(target))
         {
             LOG_DEBUG("playerbots", "GroupInviteOperation: Successfully added {} to group", target->GetName());
-            if (sPlayerbotAIConfig.summonWhenGroup && target->GetDistance(bot) > sPlayerbotAIConfig.sightDistance)
+            if (sPlayerbotAIConfig.SummonWhenGroup && target->GetDistance(bot) > sPlayerbotAIConfig.SightDistance)
             {
                 PlayerbotAI* targetAI = sPlayerbotsMgr.GetPlayerbotAI(target);
                 if (targetAI)
@@ -286,7 +289,7 @@ public:
         }
 
         // Step 1: Remove all members from their existing groups
-        for (const ObjectGuid& memberGuid : m_memberGuids)
+        for (ObjectGuid const& memberGuid : m_memberGuids)
         {
             Player* member = ObjectAccessor::FindPlayer(memberGuid);
             if (!member)
@@ -325,7 +328,7 @@ public:
 
         // Step 4: Add members to the new group
         uint32 addedMembers = 0;
-        for (const ObjectGuid& memberGuid : m_memberGuids)
+        for (ObjectGuid const& memberGuid : m_memberGuids)
         {
             Player* member = ObjectAccessor::FindPlayer(memberGuid);
             if (!member)
@@ -361,7 +364,7 @@ public:
         }
 
         // Step 5: Teleport members to leader and reset AI
-        for (const ObjectGuid& memberGuid : m_memberGuids)
+        for (ObjectGuid const& memberGuid : m_memberGuids)
         {
             Player* member = ObjectAccessor::FindPlayer(memberGuid);
             if (!member || !newGroup->IsMember(memberGuid))
@@ -429,7 +432,7 @@ public:
             return false;
 
         Group* group = bot->GetGroup();
-        if (group && !bot->InBattleground() && !bot->InBattlegroundQueue() && botAI->HasActivePlayerMaster())
+        if (group && !bot->InBattleground() && !bot->InBattlegroundQueue() && IsRealPlayer(botAI->GetMaster()))
             PlayerbotRepository::instance().Save(botAI);
 
         return true;
@@ -520,6 +523,124 @@ public:
 private:
     ObjectGuid m_botGuid;
     uint32 m_masterAccountId = 0;
+};
+
+class ArenaTeamAssignOperation : public PlayerbotOperation
+{
+public:
+    explicit ArenaTeamAssignOperation(ObjectGuid botGuid) : m_botGuid(botGuid) {}
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        if (!bot)
+            return false;
+
+        RandomPlayerbotFactory::AssignBotToArenaTeamInternal(bot);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+
+    std::string GetName() const override { return "ArenaTeamAssign"; }
+
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+};
+
+// Drop a bot that has left its captain's arena bracket: the team can't queue with it
+class ArenaTeamDropMemberOperation : public PlayerbotOperation
+{
+public:
+    ArenaTeamDropMemberOperation(uint32 arenaTeamId, ObjectGuid botGuid)
+        : m_arenaTeamId(arenaTeamId), m_botGuid(botGuid)
+    {
+    }
+
+    bool Execute() override
+    {
+        ArenaTeam* team = sArenaTeamMgr->GetArenaTeamById(m_arenaTeamId);
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        Player* captain = team ? ObjectAccessor::FindPlayer(team->GetCaptain()) : nullptr;
+        if (!bot || !captain || captain == bot || !team->IsMember(m_botGuid))
+            return false;
+
+        // levels can change before this runs
+        if (RandomPlayerbotFactory::SameArenaBracket(bot->GetLevel(), captain->GetLevel()))
+            return false;
+
+        team->DelMember(m_botGuid, true);
+        RandomPlayerbotFactory::AssignBotToArenaTeam(bot);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+
+    std::string GetName() const override { return "ArenaTeamDropMember"; }
+
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    uint32 m_arenaTeamId;
+    ObjectGuid m_botGuid;
+};
+
+// Turn in a guild petition: the core creates the guild inside the handler and the
+// follow-up (emblem, invite rank, starter money) depends on it, so both run together
+// on the world thread.
+class GuildTurnInOperation : public PlayerbotOperation
+{
+public:
+    GuildTurnInOperation(ObjectGuid botGuid, ObjectGuid petitionItemGuid, EmblemInfo emblem)
+        : m_botGuid(botGuid), m_petitionItemGuid(petitionItemGuid), m_emblem(emblem)
+    {
+    }
+
+    bool Execute() override
+    {
+        // The bot can join a guild while this operation waits in the queue.
+        Player* bot = ObjectAccessor::FindPlayer(m_botGuid);
+        if (!bot || !bot->GetSession() || bot->GetGuildId())
+            return false;
+
+        WorldPacket data(CMSG_TURN_IN_PETITION, 8);
+        data << m_petitionItemGuid;
+        bot->GetSession()->HandleTurnInPetitionOpcode(data);
+
+        if (!bot->GetGuildId())
+            return false;
+
+        // Give the bot a minimum of 10g as starter money. HandleSetEmblem without a session does not take money.
+        static constexpr uint32 REQUIRED = 10 * GOLD;
+        uint32 have = bot->GetMoney();               // actual money earned by bot in copper
+        if (have < REQUIRED)
+        {
+            bot->ModifyMoney(int32(REQUIRED - have)); // add only the missing amount to bot to reach 10g
+        }
+
+        Guild* guild = sGuildMgr->GetGuildById(bot->GetGuildId());
+        if (!guild)
+            return false;
+
+        guild->HandleSetEmblem(m_emblem); // official core handling
+
+        // LANG_GUILD_VETERAN -> can invite
+        guild->HandleSetRankInfo(2, {}, GR_RIGHT_GCHATLISTEN | GR_RIGHT_GCHATSPEAK | GR_RIGHT_INVITE);
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+
+    std::string GetName() const override { return "GuildTurnIn"; }
+
+    bool IsValid() const override { return ObjectAccessor::FindPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+    ObjectGuid m_petitionItemGuid;
+    EmblemInfo m_emblem;
 };
 
 class AuctionPacketOperation : public PlayerbotOperation

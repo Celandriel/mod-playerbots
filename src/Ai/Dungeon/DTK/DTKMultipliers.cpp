@@ -1,14 +1,21 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "DTKMultipliers.h"
-#include "DTKActions.h"
-#include "GenericSpellActions.h"
-#include "ChooseTargetActions.h"
-#include "MovementActions.h"
-#include "DTKTriggers.h"
 #include "Action.h"
+#include "ChooseTargetActions.h"
+#include "DTKActions.h"
+#include "DTKTriggers.h"
+#include "GenericSpellActions.h"
+#include "MovementActions.h"
+#include "ThreatHelpers.h"
 
 float NovosMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "novos the summoner");
+    Unit* boss = FindThreatTarget(bot, "novos the summoner");
     if (!boss) { return 1.0f; }
 
     if (boss->FindCurrentSpellBySpellId(SPELL_ARCANE_FIELD) && bot->GetTarget())
@@ -43,7 +50,7 @@ float TharonjaMultiplier::GetValue(Action* action)
     }
 
     // Tanks should only taunt, no slaying strike
-    if (botAI->IsTank(bot))
+    if (PlayerbotAI::IsTank(bot))
     {
         if (dynamic_cast<CastSlayingStrikeAction*>(action))
         {

@@ -1,10 +1,10 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "DKActions.h"
-
 #include "Duration.h"
 #include "GenericSpellActions.h"
 #include "Playerbots.h"
@@ -44,7 +44,7 @@ bool CastRaiseDeadAction::Execute(Event event)
 
     const uint32_t spellId = AI_VALUE2(uint32_t, "spell id", spell);
 
-    bot->AddSpellCooldown(spellId, 0, 3 * 60 * 1000);
+    bot->GetSpellHistory()->AddCooldown(spellId, 0, Milliseconds(3 * MINUTE * IN_MILLISECONDS));
 
     return true;
 }
@@ -68,7 +68,7 @@ Unit* CastHysteriaAction::GetTarget()
         if (!member || !member->IsAlive())
             continue;
 
-        if (member->GetMap() != bot->GetMap() || bot->GetDistance(member) > sPlayerbotAIConfig.spellDistance)
+        if (member->GetMap() != bot->GetMap() || bot->GetDistance(member) > sPlayerbotAIConfig.SpellDistance)
             continue;
 
         // Skip if already has hysteria
@@ -76,15 +76,15 @@ Unit* CastHysteriaAction::GetTarget()
             continue;
 
         // Priority 1: Melee DPS
-        if (botAI->IsMelee(member) && botAI->IsDps(member))
+        if (PlayerbotAI::IsMelee(member) && PlayerbotAI::IsDps(member))
             return member;
 
         // Priority 2: Ranged DPS (physical, not casters)
-        if (!rangedDps && botAI->IsRanged(member) && botAI->IsDps(member) && !botAI->IsCaster(member))
+        if (!rangedDps && PlayerbotAI::IsRanged(member) && PlayerbotAI::IsDps(member) && !PlayerbotAI::IsCaster(member))
             rangedDps = member;
 
         // Priority 3: Tank
-        if (!tank && botAI->IsTank(member))
+        if (!tank && PlayerbotAI::IsTank(member))
             tank = member;
     }
 

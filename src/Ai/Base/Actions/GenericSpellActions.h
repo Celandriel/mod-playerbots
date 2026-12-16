@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_GENERICSPELLACTIONS_H
@@ -37,6 +38,23 @@ public:
 protected:
     std::string spell;
     float range;
+};
+
+// A knockback scatters what the tank is holding, so a bot in a dungeon or raid leaves it out of its rotation, unless
+// noKnockbackGlyph has taken the knockback off the spell. Encounter code that needs one casts the spell itself.
+class CastKnockbackSpellAction : public CastSpellAction
+{
+public:
+    CastKnockbackSpellAction(PlayerbotAI* botAI, std::string const spell, uint32 noKnockbackGlyph)
+        : CastSpellAction(botAI, spell), _noKnockbackGlyph(noKnockbackGlyph)
+    {
+    }
+
+    static bool IsBlocked(Player* bot, uint32 noKnockbackGlyph);
+    bool isUseful() override;
+
+private:
+    uint32 _noKnockbackGlyph;
 };
 
 class CastAuraSpellAction : public CastSpellAction
@@ -282,12 +300,6 @@ public:
     CastArcaneTorrentAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "arcane torrent") {}
 };
 
-class CastManaTapAction : public CastBuffSpellAction
-{
-public:
-    CastManaTapAction(PlayerbotAI* botAI) : CastBuffSpellAction(botAI, "mana tap") {}
-};
-
 class CastWarStompAction : public CastMeleeSpellAction
 {
 public:
@@ -487,8 +499,8 @@ private:
 class BuffOnMainTankAction : public CastBuffSpellAction, public MainTankActionNameSupport
 {
 public:
-    BuffOnMainTankAction(PlayerbotAI* ai, std::string spell, bool checkIsOwner = false)
-        : CastBuffSpellAction(ai, spell, checkIsOwner), MainTankActionNameSupport(spell) {}
+    BuffOnMainTankAction(PlayerbotAI* botAI, std::string spell, bool checkIsOwner = false)
+        : CastBuffSpellAction(botAI, spell, checkIsOwner), MainTankActionNameSupport(spell) {}
 
 public:
     virtual Value<Unit*>* GetTargetValue();

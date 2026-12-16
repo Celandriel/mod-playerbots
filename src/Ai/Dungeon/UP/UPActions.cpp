@@ -1,5 +1,13 @@
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "UPActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
+#include "UPTriggers.h"
 
 bool AvoidFreezingCloudAction::Execute(Event /*event*/)
 {
@@ -28,7 +36,6 @@ bool AvoidFreezingCloudAction::Execute(Event /*event*/)
 
     if (distance < radius + distanceExtra - 1.0f)
     {
-        // bot->Yell("MOVING", LANG_UNIVERSAL);
         return MoveAway(closestTrigger, radius + distanceExtra - distance);
     }
 
@@ -37,7 +44,7 @@ bool AvoidFreezingCloudAction::Execute(Event /*event*/)
 
 bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "skadi the ruthless");
+    Unit* boss = FindThreatTarget(bot, "skadi the ruthless");
     if (!boss) { return false; }
 
     float distance = bot->GetExactDist2d(boss->GetPosition());
@@ -46,7 +53,7 @@ bool AvoidSkadiWhirlwindAction::Execute(Event /*event*/)
 
     if (distance < radius + distanceExtra)
     {
-        if (botAI->IsTank(bot))
+        if (PlayerbotAI::IsTank(bot))
         {
             // The boss chases tank during this, leads to jittery stutter-stepping
             // by the tank if we don't pre-move additional range. 2*radius seems ok

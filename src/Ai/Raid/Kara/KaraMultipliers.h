@@ -1,150 +1,324 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_KARAMULTIPLIERS_H
 #define PLAYERBOTS_KARAMULTIPLIERS_H
 
+#include "EncounterHelpers.h"
+#include "KaraHelpers.h"
 #include "Multiplier.h"
+#include <optional>
+#include <string>
 
-class AttumenTheHuntsmanDisableTankAssistMultiplier : public Multiplier
+// Shared
+
+class KarazhanEncounterMultiplier : public Multiplier
 {
 public:
-    AttumenTheHuntsmanDisableTankAssistMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "attumen the huntsman disable tank assist multiplier") {}
-    virtual float GetValue(Action* action);
+    KarazhanEncounterMultiplier(PlayerbotAI* botAI, std::string const& name)
+        : Multiplier(botAI, name) {}
+    KarazhanEncounterMultiplier(
+        PlayerbotAI* botAI, std::string const& name, KaraHelpers::KaraBosses boss)
+        : Multiplier(botAI, name), _boss(boss) {}
+
+    float GetValue(Action* action) final
+    {
+        bool const inProgress = _boss ?
+            EncounterHelpers::IsBossInProgress(
+                bot, KaraHelpers::KARA_MAP_ID, KaraHelpers::Id(*_boss)) :
+            EncounterHelpers::IsEncounterInProgress(bot, KaraHelpers::KARA_MAP_ID);
+        return inProgress ? GetValueInEncounter(action) : 1.0f;
+    }
+
+protected:
+    virtual float GetValueInEncounter(Action* action) = 0;
+    Unit* GetEncounterBoss()
+    {
+        return _boss ? KaraHelpers::GetKaraBoss(bot, *_boss) : nullptr;
+    }
+
+private:
+    std::optional<KaraHelpers::KaraBosses> const _boss;
 };
 
-class AttumenTheHuntsmanStayStackedMultiplier : public Multiplier
+class KarazhanKeepTremorTotemMultiplier : public Multiplier
 {
 public:
-    AttumenTheHuntsmanStayStackedMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "attumen the huntsman stay stacked multiplier") {}
-    virtual float GetValue(Action* action);
+    KarazhanKeepTremorTotemMultiplier(PlayerbotAI* botAI)
+        : Multiplier(botAI, "karazhan keep tremor totem") {}
+    float GetValue(Action* action) override;
 };
 
-class AttumenTheHuntsmanWaitForDpsMultiplier : public Multiplier
+class KarazhanDelayDpsCooldownsMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    AttumenTheHuntsmanWaitForDpsMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "attumen the huntsman wait for dps multiplier") {}
-    virtual float GetValue(Action* action);
+    KarazhanDelayDpsCooldownsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(botAI, "karazhan delay dps cooldowns") {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class MaidenOfVirtueDisableCombatFormationMoveMultiplier : public Multiplier
+// For Attumen, Maiden of Virtue, and The Curator.
+class KarazhanDisableCombatFormationMoveMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    MaidenOfVirtueDisableCombatFormationMoveMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "maiden of virtue disable combat formation move multiplier") {}
-    virtual float GetValue(Action* action);
+    KarazhanDisableCombatFormationMoveMultiplier(
+        PlayerbotAI* botAI, std::string const& name, KaraHelpers::KaraBosses boss)
+        : KarazhanEncounterMultiplier(botAI, name, boss) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class TheCuratorDisableTankAssistMultiplier : public Multiplier
+// Trash (Mana Warps)
+
+class ManaWarpSaveStunsMultiplier : public Multiplier
 {
 public:
-    TheCuratorDisableTankAssistMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "the curator disable tank assist multiplier") {}
-    virtual float GetValue(Action* action);
+    ManaWarpSaveStunsMultiplier(PlayerbotAI* botAI) : Multiplier(botAI, "mana warp save stuns") {}
+    float GetValue(Action* action) override;
 };
 
-class TheCuratorDisableCombatFormationMoveMultiplier : public Multiplier
+// Attumen the Huntsman
+
+class AttumenTheHuntsmanFocusMidnightMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    TheCuratorDisableCombatFormationMoveMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "the curator disable combat formation move multiplier") {}
-    virtual float GetValue(Action* action);
+    AttumenTheHuntsmanFocusMidnightMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "attumen the huntsman focus midnight",
+            KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class TheCuratorDelayBloodlustAndHeroismMultiplier : public Multiplier
+class AttumenTheHuntsmanStayStackedMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    TheCuratorDelayBloodlustAndHeroismMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "the curator delay bloodlust and heroism multiplier") {}
-    virtual float GetValue(Action* action);
+    AttumenTheHuntsmanStayStackedMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "attumen the huntsman stay stacked", KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class ShadeOfAranArcaneExplosionDisableChargeMultiplier : public Multiplier
+class AttumenTheHuntsmanHoldDpsMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    ShadeOfAranArcaneExplosionDisableChargeMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "shade of aran arcane explosion disable charge multiplier") {}
-    virtual float GetValue(Action* action);
+    AttumenTheHuntsmanHoldDpsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "attumen the huntsman hold dps", KaraHelpers::KaraBosses::DATA_ATTUMEN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class ShadeOfAranFlameWreathDisableMovementMultiplier : public Multiplier
+// Maiden of Virtue
+
+class MaidenOfVirtueKeepGroundingTotemMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    ShadeOfAranFlameWreathDisableMovementMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "shade of aran flame wreath disable movement multiplier") {}
-    virtual float GetValue(Action* action);
+    MaidenOfVirtueKeepGroundingTotemMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "maiden of virtue keep grounding totem", KaraHelpers::KaraBosses::DATA_MAIDEN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NetherspiteKeepBlockingBeamMultiplier : public Multiplier
+// The Big Bad Wolf
+
+class BigBadWolfRedHoodHunterStayDownMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NetherspiteKeepBlockingBeamMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "netherspite keep blocking beam multiplier") {}
-    virtual float GetValue(Action* action);
+    BigBadWolfRedHoodHunterStayDownMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "big bad wolf red hood hunter stay down",
+            KaraHelpers::KaraBosses::DATA_OPERA_PERFORMANCE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NetherspiteWaitForDpsMultiplier : public Multiplier
+// The Curator
+
+class TheCuratorDisableTankAssistMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NetherspiteWaitForDpsMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "netherspite wait for dps multiplier") {}
-    virtual float GetValue(Action* action);
+    TheCuratorDisableTankAssistMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "the curator disable tank assist", KaraHelpers::KaraBosses::DATA_CURATOR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class PrinceMalchezaarDisableAvoidAoeMultiplier : public Multiplier
+// Terestian Illhoof
+
+class TerestianIllhoofDisableDotsOnFiendishImpsMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    PrinceMalchezaarDisableAvoidAoeMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "prince malchezaar disable avoid aoe multiplier") {}
-    virtual float GetValue(Action* action);
+    TerestianIllhoofDisableDotsOnFiendishImpsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "terestian illhoof disable dots on fiendish imps",
+            KaraHelpers::KaraBosses::DATA_TERESTIAN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class PrinceMalchezaarEnfeebleKeepDistanceMultiplier : public Multiplier
+// Shade of Aran
+
+class ShadeOfAranArcaneExplosionDisableMovementMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    PrinceMalchezaarEnfeebleKeepDistanceMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "prince malchezaar enfeeble keep distance multiplier") {}
-    virtual float GetValue(Action* action);
+    ShadeOfAranArcaneExplosionDisableMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "shade of aran arcane explosion disable movement",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class PrinceMalchezaarDelayBloodlustAndHeroismMultiplier : public Multiplier
+class ShadeOfAranDisableReactiveMovementMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    PrinceMalchezaarDelayBloodlustAndHeroismMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "prince malchezaar delay bloodlust and heroism multiplier") {}
-    virtual float GetValue(Action* action);
+    ShadeOfAranDisableReactiveMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "shade of aran disable reactive movement",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NightbaneDisablePetsMultiplier : public Multiplier
+class ShadeOfAranFlameWreathDisableMovementMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NightbaneDisablePetsMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "nightbane disable pets multiplier") {}
-    virtual float GetValue(Action* action);
+    ShadeOfAranFlameWreathDisableMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "shade of aran flame wreath disable movement",
+            KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NightbaneWaitForDpsMultiplier : public Multiplier
+class ShadeOfAranDelayInterruptsMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NightbaneWaitForDpsMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "nightbane wait for dps multiplier") {}
-    virtual float GetValue(Action* action);
+    ShadeOfAranDelayInterruptsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "shade of aran delay interrupts", KaraHelpers::KaraBosses::DATA_ARAN) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NightbaneDisableAvoidAoeMultiplier : public Multiplier
+// Netherspite
+
+class NetherspiteDisableReactiveMovementMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NightbaneDisableAvoidAoeMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "nightbane disable avoid aoe multiplier") {}
-    virtual float GetValue(Action* action);
+    NetherspiteDisableReactiveMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "netherspite disable reactive movement",
+            KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
-class NightbaneDisableMovementMultiplier : public Multiplier
+class NetherspiteHoldDpsMultiplier : public KarazhanEncounterMultiplier
 {
 public:
-    NightbaneDisableMovementMultiplier(
-        PlayerbotAI* botAI) : Multiplier(botAI, "nightbane disable movement multiplier") {}
-    virtual float GetValue(Action* action);
+    NetherspiteHoldDpsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "netherspite hold dps", KaraHelpers::KaraBosses::DATA_NETHERSPITE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+// Prince Malchezaar
+
+class PrinceMalchezaarDisableReactiveMovementMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    PrinceMalchezaarDisableReactiveMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "prince malchezaar disable reactive movement",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class PrinceMalchezaarEnfeebledBotFocusOnEscapeMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    PrinceMalchezaarEnfeebledBotFocusOnEscapeMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "prince malchezaar enfeebled bot focus on escape",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class PrinceMalchezaarDisableHealingOnEnfeebledMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    PrinceMalchezaarDisableHealingOnEnfeebledMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "prince malchezaar disable healing on enfeebled",
+            KaraHelpers::KaraBosses::DATA_MALCHEZAAR) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+// Nightbane
+
+class NightbaneDelaySummonsAndPetAttacksMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    NightbaneDelaySummonsAndPetAttacksMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "nightbane delay summons and pet attacks",
+            KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class NightbaneHoldDpsMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    NightbaneHoldDpsMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "nightbane hold dps", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
+};
+
+class NightbaneDisableMovementMultiplier : public KarazhanEncounterMultiplier
+{
+public:
+    NightbaneDisableMovementMultiplier(PlayerbotAI* botAI)
+        : KarazhanEncounterMultiplier(
+            botAI, "nightbane disable movement", KaraHelpers::KaraBosses::DATA_NIGHTBANE) {}
+
+protected:
+    float GetValueInEncounter(Action* action) override;
 };
 
 #endif

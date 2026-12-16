@@ -1,16 +1,38 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #include "MageTriggers.h"
-#include "Playerbots.h"
-#include "Player.h"
-#include "Spell.h"
 #include "DynamicObject.h"
-#include "Value.h"
-#include "SpellAuraEffects.h"
+#include "MageActions.h"
+#include "Player.h"
+#include "PlayerbotAIConfig.h"
+#include "Playerbots.h"
 #include "ServerFacade.h"
+#include "Spell.h"
+#include "SpellAuraEffects.h"
+#include "TargetValue.h"
+#include "Value.h"
+
+// Firestarter walks a mage to melee for Blast Wave and gives up Frost Nova and Blink Back for it.
+static bool CanFirestarterUseBlastWave(PlayerbotAI* botAI)
+{
+    AiObjectContext* context = botAI->GetAiObjectContext();
+    return !CastKnockbackSpellAction::IsBlocked(botAI->GetBot(), SPELL_GLYPH_OF_BLAST_WAVE) &&
+           AI_VALUE2(uint32, "spell id", "blast wave") && AI_VALUE2(bool, "spell cast useful", "blast wave");
+}
+
+bool BlastWaveOffCdTrigger::IsActive()
+{
+    return CanFirestarterUseBlastWave(botAI) && SpellNoCooldownTrigger::IsActive();
+}
+
+bool NoFirestarterStrategyTrigger::IsActive()
+{
+    return !botAI->HasStrategy("firestarter", BOT_STATE_COMBAT) || !CanFirestarterUseBlastWave(botAI);
+}
 
 bool NoManaGemTrigger::IsActive()
 {
@@ -161,8 +183,7 @@ bool BlizzardChannelCheckTrigger::IsActive()
     if (Spell* spell = bot->GetCurrentSpell(CURRENT_CHANNELED_SPELL);
         spell && BLIZZARD_SPELL_IDS.count(spell->m_spellInfo->Id))
     {
-        uint8 attackerCount = AI_VALUE(uint8, "attacker count");
-        return attackerCount < minEnemies;
+        return !HasEnoughAoeTargets(botAI, bot->GetPosition(), sPlayerbotAIConfig.SightDistance, minEnemies);
     }
 
     return false;

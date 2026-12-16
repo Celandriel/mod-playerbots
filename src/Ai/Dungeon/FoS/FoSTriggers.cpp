@@ -1,11 +1,16 @@
-#include "Playerbots.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "FoSTriggers.h"
-#include "AiObject.h"
-#include "AiObjectContext.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 bool MoveFromBronjahmTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "bronjahm");
+    Unit* boss = FindThreatTarget(bot, "bronjahm");
     if (!boss)
         return false;
 
@@ -20,8 +25,7 @@ bool MoveFromBronjahmTrigger::IsActive()
 
 bool SwitchToSoulFragment::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "bronjahm");
-    if (!boss)
+    if (!FindThreatTarget(bot, "bronjahm"))
         return false;
 
     Unit* corruptedSoul = bot->FindNearestCreature(NPC_CORRUPTED_SOUL_FRAGMENT, 50.0f);
@@ -35,8 +39,7 @@ bool SwitchToSoulFragment::IsActive()
 
 bool BronjahmPositionTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "bronjahm");
-    if (!boss)
+    if (!FindThreatTarget(bot, "bronjahm"))
         return false;
 
     if (bot->HasAura(SPELL_CORRUPT_SOUL))
@@ -47,9 +50,5 @@ bool BronjahmPositionTrigger::IsActive()
 
 bool DevourerOfSoulsTrigger::IsActive()
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "devourer of souls");
-    if (!boss)
-        return false;
-
-    return true;
+    return FindThreatTarget(bot, "devourer of souls");
 }

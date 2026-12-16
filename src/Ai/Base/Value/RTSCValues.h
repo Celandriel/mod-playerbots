@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_RTSCVALUES_H
@@ -40,7 +41,9 @@ public:
 class RTSCSavedLocationValue : public ManualSetValue<WorldPosition>, public Qualified
 {
 public:
-    RTSCSavedLocationValue(PlayerbotAI* botAI, WorldPosition defaultvalue = WorldPosition(),
+    // Unset is map 0 at 0,0,0, which WorldPosition reads as false. WorldPosition() is on
+    // MAPID_INVALID, which it reads as set.
+    RTSCSavedLocationValue(PlayerbotAI* botAI, WorldPosition defaultvalue = WorldPosition(0, 0.0f, 0.0f),
                            std::string const name = "RTSC saved location")
         : ManualSetValue(botAI, defaultvalue, name){};
 

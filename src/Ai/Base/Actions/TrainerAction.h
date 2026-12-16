@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_TRAINERACTION_H
@@ -14,6 +15,11 @@ class PlayerbotAI;
 
 struct TrainerSpell;
 
+namespace Trainer
+{
+    class Trainer;
+}
+
 class TrainerAction : public Action
 {
 public:
@@ -26,6 +32,7 @@ public:
 
 private:
     Creature* GetCreatureTarget();
+    bool CanTeachBot(Trainer::Trainer const* trainer);
     void Iterate(Creature* creature, bool learnSpells, uint32 spellId);
     void Learn(SpellInfo const* spellInfo, uint32 cost, std::ostringstream& out);
     void TellHeader(Creature* creature);

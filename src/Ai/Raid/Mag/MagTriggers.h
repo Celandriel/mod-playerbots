@@ -1,77 +1,150 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_MAGTRIGGERS_H
 #define PLAYERBOTS_MAGTRIGGERS_H
 
+#include "EncounterHelpers.h"
+#include "MagHelpers.h"
 #include "Trigger.h"
-#include "PlayerbotAI.h"
+#include <string>
 
-class MagtheridonFirstThreeChannelersEngagedByMainTankTrigger : public Trigger
+class MagtheridonEncounterTrigger : public Trigger
 {
 public:
-    MagtheridonFirstThreeChannelersEngagedByMainTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon first three channelers engaged by main tank") {};
+    MagtheridonEncounterTrigger(PlayerbotAI* botAI, std::string const& name)
+        : Trigger(botAI, name) {}
+
+    bool IsActive() final
+    {
+        return EncounterHelpers::IsBossInProgress(
+            bot, MagHelpers::MAG_MAP_ID,
+            MagHelpers::Id(MagHelpers::MagBosses::DATA_MAGTHERIDON)) && IsActiveInEncounter();
+    }
+
+protected:
+    virtual bool IsActiveInEncounter() = 0;
+};
+
+class MagtheridonNoEncounterInProgressTrigger : public Trigger
+{
+public:
+    MagtheridonNoEncounterInProgressTrigger(PlayerbotAI* botAI)
+        : Trigger(botAI, "magtheridon no encounter in progress", 1000) {}
     bool IsActive() override;
 };
 
-class MagtheridonNWChannelerEngagedByFirstAssistTankTrigger : public Trigger
+class MagtheridonMainTankShouldTankChannelersTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonNWChannelerEngagedByFirstAssistTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon nw channeler engaged by first assist tank") {};
-    bool IsActive() override;
+    MagtheridonMainTankShouldTankChannelersTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon main tank should tank channelers") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonNEChannelerEngagedBySecondAssistTankTrigger : public Trigger
+class MagtheridonAssistTanksShouldTankChannelersTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonNEChannelerEngagedBySecondAssistTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon ne channeler engaged by second assist tank") {};
-    bool IsActive() override;
+    MagtheridonAssistTanksShouldTankChannelersTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon assist tanks should tank channelers") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonPullingWestAndEastChannelersTrigger : public Trigger
+class MagtheridonHunterShouldMisdirectChannelersTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonPullingWestAndEastChannelersTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon pulling west and east channelers") {};
-    bool IsActive() override;
+    MagtheridonHunterShouldMisdirectChannelersTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon hunter should misdirect channelers") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonDeterminingKillOrderTrigger : public Trigger
+class MagtheridonShouldFocusAttacksOnChannelersTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonDeterminingKillOrderTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon determining kill order") {};
-    bool IsActive() override;
+    MagtheridonShouldFocusAttacksOnChannelersTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon should focus attacks on channelers") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonBurningAbyssalSpawnedTrigger : public Trigger
+class MagtheridonDpsHoldIsActiveTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonBurningAbyssalSpawnedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon burning abyssal spawned") {};
-    bool IsActive() override;
+    MagtheridonDpsHoldIsActiveTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon dps hold is active") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonBossEngagedByMainTankTrigger : public Trigger
+class MagtheridonBurningAbyssalSpawnedTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonBossEngagedByMainTankTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon boss engaged by main tank") {};
-    bool IsActive() override;
+    MagtheridonBurningAbyssalSpawnedTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon burning abyssal spawned") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonBossEngagedByRangedTrigger : public Trigger
+class MagtheridonShouldBeTankedTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonBossEngagedByRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon boss engaged by ranged") {};
-    bool IsActive() override;
+    MagtheridonShouldBeTankedTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon should be tanked") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonIncomingBlastNovaTrigger : public Trigger
+class MagtheridonRangedShouldSpreadTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonIncomingBlastNovaTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon incoming blast nova") {};
-    bool IsActive() override;
+    MagtheridonRangedShouldSpreadTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon ranged should spread") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
-class MagtheridonNeedToManageTimersAndAssignmentsTrigger : public Trigger
+class MagtheridonStandingInDebrisTrigger : public MagtheridonEncounterTrigger
 {
 public:
-    MagtheridonNeedToManageTimersAndAssignmentsTrigger(PlayerbotAI* botAI) : Trigger(botAI, "magtheridon need to manage timers and assignments") {};
-    bool IsActive() override;
+    MagtheridonStandingInDebrisTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon standing in debris") {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class MagtheridonIncomingBlastNovaTrigger : public MagtheridonEncounterTrigger
+{
+public:
+    MagtheridonIncomingBlastNovaTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon incoming blast nova") {}
+
+protected:
+    bool IsActiveInEncounter() override;
+};
+
+class MagtheridonShouldManageTimersAndAssignmentsTrigger : public MagtheridonEncounterTrigger
+{
+public:
+    MagtheridonShouldManageTimersAndAssignmentsTrigger(PlayerbotAI* botAI)
+        : MagtheridonEncounterTrigger(botAI, "magtheridon should manage timers and assignments") {}
+
+protected:
+    bool IsActiveInEncounter() override;
 };
 
 #endif

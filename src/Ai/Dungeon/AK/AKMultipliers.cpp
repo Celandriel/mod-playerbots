@@ -1,17 +1,24 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #include "AKMultipliers.h"
 #include "AKActions.h"
-#include "GenericSpellActions.h"
-#include "ChooseTargetActions.h"
-#include "MovementActions.h"
 #include "AKTriggers.h"
 #include "Action.h"
+#include "ChooseTargetActions.h"
+#include "GenericSpellActions.h"
+#include "MovementActions.h"
+#include "Playerbots.h"
+#include "ThreatHelpers.h"
 
 float ElderNadoxMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "elder nadox");
-    if (!boss) { return 1.0f; }
+    if (!FindThreatTarget(bot, "elder nadox")) { return 1.0f; }
 
-    Unit* guardian = AI_VALUE2(Unit*, "find target", "ahn'kahar guardian");
+    Unit* guardian = FindThreatTarget(bot, "ahn'kahar guardian");
     if (guardian)
     {
         if (dynamic_cast<DpsAssistAction*>(action))
@@ -24,12 +31,9 @@ float ElderNadoxMultiplier::GetValue(Action* action)
 
 float JedogaShadowseekerMultiplier::GetValue(Action* action)
 {
-    Unit* boss = AI_VALUE2(Unit*, "find target", "jedoga shadowseeker");
-    if (!boss) { return 1.0f; }
+    if (!FindThreatTarget(bot, "jedoga shadowseeker")) { return 1.0f; }
 
     Unit* volunteer = nullptr;
-    // Target is not findable from threat table using AI_VALUE2(),
-    // therefore need to search manually for the unit name
     GuidVector targets = AI_VALUE(GuidVector, "possible targets no los");
 
     for (auto i = targets.begin(); i != targets.end(); ++i)
@@ -54,8 +58,7 @@ float JedogaShadowseekerMultiplier::GetValue(Action* action)
 
 float ForgottenOneMultiplier::GetValue(Action* action)
 {
-    Unit* unit = AI_VALUE2(Unit*, "find target", "forgotten one");
-    if (!unit) { return 1.0f; }
+    if (!FindThreatTarget(bot, "forgotten one")) { return 1.0f; }
 
     if (bot->isMoving())
     {

@@ -1,10 +1,14 @@
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
+
 #ifndef PLAYERBOTS_VHTRIGGERS_H
 #define PLAYERBOTS_VHTRIGGERS_H
 
-#include "Trigger.h"
-#include "PlayerbotAIConfig.h"
-#include "GenericTriggers.h"
 #include "DungeonStrategyUtils.h"
+#include "Trigger.h"
 
 enum VioletHoldIDs
 {
@@ -24,35 +28,35 @@ enum VioletHoldIDs
 class ErekemTargetTrigger : public Trigger
 {
 public:
-    ErekemTargetTrigger(PlayerbotAI* ai) : Trigger(ai, "erekem target") {}
+    ErekemTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "erekem target") {}
     bool IsActive() override;
 };
 
 class IchoronTargetTrigger : public Trigger
 {
 public:
-    IchoronTargetTrigger(PlayerbotAI* ai) : Trigger(ai, "ichoron target") {}
+    IchoronTargetTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ichoron target") {}
     bool IsActive() override;
 };
 
 class VoidShiftTrigger : public Trigger
 {
 public:
-    VoidShiftTrigger(PlayerbotAI* ai) : Trigger(ai, "void shift") {}
+    VoidShiftTrigger(PlayerbotAI* botAI) : Trigger(botAI, "void shift") {}
     bool IsActive() override;
 };
 
 class ShroudOfDarknessTrigger : public Trigger
 {
 public:
-    ShroudOfDarknessTrigger(PlayerbotAI* ai) : Trigger(ai, "shroud of darkness") {}
+    ShroudOfDarknessTrigger(PlayerbotAI* botAI) : Trigger(botAI, "shroud of darkness") {}
     bool IsActive() override;
 };
 
 class CyanigosaPositioningTrigger : public Trigger
 {
 public:
-    CyanigosaPositioningTrigger(PlayerbotAI* ai) : Trigger(ai, "cyanigosa positioning") {}
+    CyanigosaPositioningTrigger(PlayerbotAI* botAI) : Trigger(botAI, "cyanigosa positioning") {}
     bool IsActive() override;
 };
 

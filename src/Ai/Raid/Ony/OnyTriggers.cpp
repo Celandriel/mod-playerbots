@@ -1,10 +1,17 @@
-#include "OnyTriggers.h"
+/*
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
+ */
 
+#include "OnyTriggers.h"
+#include "EncounterHelpers.h"
 #include "GenericTriggers.h"
+#include "NearestNpcsValue.h"
 #include "ObjectAccessor.h"
+#include "OnyHelpers.h"
 #include "PlayerbotAI.h"
 #include "Playerbots.h"
-#include "NearestNpcsValue.h"
 
 OnyxiaDeepBreathTrigger::OnyxiaDeepBreathTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ony deep breath warning") {}
 
@@ -26,10 +33,10 @@ bool OnyxiaDeepBreathTrigger::IsActive()
         spellId == 18351 ||  // South to North
         spellId == 18576 ||  // East to West
         spellId == 18609 ||  // West to East
-        spellId == 18564 ||  // Southeast to Northwest
-        spellId == 18584 ||  // Northwest to Southeast
+        spellId == 18584 ||  // Southeast to Northwest
+        spellId == 18617 ||  // Northwest to Southeast
         spellId == 18596 ||  // Southwest to Northeast
-        spellId == 18617     // Northeast to Southwest
+        spellId == 18564     // Northeast to Southwest
     )
     {
         return true;
@@ -43,7 +50,7 @@ OnyxiaNearTailTrigger::OnyxiaNearTailTrigger(PlayerbotAI* botAI) : Trigger(botAI
 bool OnyxiaNearTailTrigger::IsActive()
 {
     Unit* boss = AI_VALUE2(Unit*, "find target", "onyxia");
-    if (!boss || botAI->IsTank(bot))
+    if (!boss || PlayerbotAI::IsTank(bot))
         return false;
 
     // Skip if Onyxia is in air or transitioning
@@ -91,7 +98,23 @@ bool RaidOnyxiaWhelpsSpawnTrigger::IsActive()
     if (!boss)
         return false;
 
-    return !botAI->IsHeal(bot) && boss->IsFlying();  // DPS + Tanks only
+    return !PlayerbotAI::IsHeal(bot) && boss->IsFlying();  // DPS + Tanks only
+}
+
+bool OnyxiaPhaseThreeThreatHoldTrigger::IsActive()
+{
+    Unit* onyxia = OnyxiaHelpers::FindOnyxia(bot);
+    return onyxia && onyxia->GetHealthPct() <= OnyxiaHelpers::ONYXIA_PHASE_THREE_HEALTH_PCT &&
+           OnyxiaHelpers::IsAttackingOnyxia(bot, *onyxia) &&
+           OnyxiaHelpers::MustHoldPhaseThreeThreat(bot, onyxia, OnyxiaHelpers::THREAT_LEAD_KEEP);
+}
+
+bool OnyxiaNoEncounterInProgressTrigger::IsActive()
+{
+    if (EncounterHelpers::IsEncounterInProgress(bot, OnyxiaHelpers::ONYXIAS_LAIR_MAP_ID))
+        return false;
+
+    return EncounterHelpers::IsMechanicTrackerBot(bot, OnyxiaHelpers::ONYXIAS_LAIR_MAP_ID);
 }
 
 OnyxiaAvoidEggsTrigger::OnyxiaAvoidEggsTrigger(PlayerbotAI* botAI) : Trigger(botAI, "ony avoid eggs") {}

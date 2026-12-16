@@ -1,6 +1,7 @@
 /*
- * Copyright (C) 2016+ AzerothCore <www.azerothcore.org>, released under GNU AGPL v3 license, you may redistribute it
- * and/or modify it under version 3 of the License, or (at your option), any later version.
+ * This file is part of the mod-playerbots module for AzerothCore. See AUTHORS file for Copyright
+ * information; released under GNU GPL v2 license, redistribute/modify under version 2 of the License,
+ * or (at your option) any later version.
  */
 
 #ifndef PLAYERBOTS_HUNTERTRIGGERS_H
@@ -8,8 +9,8 @@
 
 #include "CureTriggers.h"
 #include "GenericTriggers.h"
-#include "Trigger.h"
 #include "PlayerbotAI.h"
+#include "Trigger.h"
 #include <set>
 
 class PlayerbotAI;
@@ -185,22 +186,6 @@ class AutoShotTrigger : public Trigger
 {
 public:
     AutoShotTrigger(PlayerbotAI* botAI) : Trigger(botAI, "auto shot") {}
-};
-
-class SwitchToRangedTrigger : public Trigger
-{
-public:
-    SwitchToRangedTrigger(PlayerbotAI* botAI) : Trigger(botAI, "switch to ranged") {}
-
-    bool IsActive() override;
-};
-
-class SwitchToMeleeTrigger : public Trigger
-{
-public:
-    SwitchToMeleeTrigger(PlayerbotAI* botAI) : Trigger(botAI, "switch to melee") {}
-
-    bool IsActive() override;
 };
 
 class MisdirectionOnMainTankTrigger : public BuffOnMainTankTrigger
