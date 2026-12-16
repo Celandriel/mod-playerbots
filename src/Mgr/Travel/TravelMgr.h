@@ -673,7 +673,7 @@ public:
     bool isActive(Player* bot) override;
     virtual CreatureTemplate const* GetCreatureTemplate();
     std::string const getName() override { return "RpgTravelDestination"; }
-    int32 getEntry() override { return entry; }
+    int32 getEntry() override { return 0; }
     std::string const getTitle() override;
 
 protected:

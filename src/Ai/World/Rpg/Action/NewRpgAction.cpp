@@ -749,6 +749,8 @@ bool NewRpgTravelFlightAction::Execute(Event /*event*/)
         info.ChangeToIdle();
         return true;
     }
+    if (bot->GetDistance(flightMaster) > INTERACTION_DISTANCE)
+        return MoveFarTo(flightMaster);
 
     std::vector<uint32> nodes = data.path;
 
