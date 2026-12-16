@@ -42,7 +42,7 @@ bool CanRepairValue::Calculate()
            AI_VALUE(uint32, "repair cost") < AI_VALUE2(uint32, "free money for", (uint32)NeedMoneyFor::repair);
 }
 
-bool ShouldSellValue::Calculate() { return AI_VALUE(uint8, "bag space") > 60; }
+bool ShouldSellValue::Calculate() { return AI_VALUE(uint8, "bag space") > 80; }
 
 bool CanSellValue::Calculate()
 {
