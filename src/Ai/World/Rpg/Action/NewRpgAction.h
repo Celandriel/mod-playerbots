@@ -139,6 +139,7 @@ private:
     // Keep a failed one-shot service task active for a few ticks (bounded) instead
     // of dropping it, so a transient not-in-range failure can recover.
     bool RetryIfNotDone(NewRpgInfo::GoCity& data, bool actionRan);
+    bool HasReachedTask(NewRpgInfo::GoCity const& data);
 };
 
 #endif

@@ -835,8 +835,8 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
         data.currentTaskAttempts = 0;
     }
 
-    if (bot->GetDistance(data.currentTaskLocation) > INTERACTION_DISTANCE)
-            return MoveFarTo(data.currentTaskLocation);
+    if (!HasReachedTask(data))
+        return MoveFarTo(data.currentTaskLocation);
 
     // stillWorking runs until task state returns false indicating its done doing what it had to do.
     bool stillWorking = true;
@@ -846,7 +846,7 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
             // Empty handler: arriving at the location is the
             // whole job. Fall through to promote next.
             stillWorking = false;
-        break;
+            break;
         case NewRpgInfo::CityTaskType::Auctioneer:
             stillWorking = ExecuteAuctioneerTask(data);
             break;
@@ -871,7 +871,6 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
     if (stillWorking)
         return true;
 
-    // Erase Current task location and npc, on next check it will  empty so the next loop iteration promotes the next task (or exits to Idle if the list is dry).
     data.currentTaskLocation = WorldPosition();
     data.currentTaskNpc = ObjectGuid();
     return true;
@@ -882,12 +881,10 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
     if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
-    Creature* auctioneer = ai::npc::FindNpcByFlag(
-        bot, UNIT_NPC_FLAG_AUCTIONEER,
-        AI_VALUE(GuidVector, "possible new rpg targets"),
-        data.currentTaskNpc);
+    GuidVector const npcs = AI_VALUE(GuidVector, "nearest npcs");
+    Creature* auctioneer = ai::npc::FindNpcByFlag(bot, UNIT_NPC_FLAG_AUCTIONEER, npcs);
     if (!auctioneer)
-        return false;
+        return RetryIfNotDone(data, false);
 
     auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
     time_t now = time(nullptr);
@@ -957,8 +954,11 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
 
 bool NewRpgGoCityAction::ExecuteVendorTask(NewRpgInfo::GoCity& data)
 {
-    // SellAction self-resolves an in-range vendor from "nearest npcs" and offloads
-    // junk to free bag space. One-shot, bounded-retry if not in range yet.
+    // The sell action reports success without a vendor, so check for one first.
+    GuidVector const npcs = AI_VALUE(GuidVector, "nearest npcs");
+    if (!ai::npc::FindNpcByFlag(bot, UNIT_NPC_FLAG_VENDOR, npcs))
+        return RetryIfNotDone(data, false);
+
     return RetryIfNotDone(data, botAI->DoSpecificAction("sell", Event("rpg action", "vendor"), true));
 }
 
@@ -993,4 +993,18 @@ bool NewRpgGoCityAction::RetryIfNotDone(NewRpgInfo::GoCity& data, bool actionRan
 
     constexpr uint32 maxCityTaskAttempts = 5;
     return ++data.currentTaskAttempts < maxCityTaskAttempts;
+}
+
+bool NewRpgGoCityAction::HasReachedTask(NewRpgInfo::GoCity const& data)
+{
+    float const distance = bot->GetDistance(data.currentTaskLocation);
+    if (data.currentTaskKind == NewRpgInfo::CityTaskType::Visit)
+        return distance <= INTERACTION_DISTANCE;
+
+    // The NPC can be dead or away, so arrival at the location is also sufficient.
+    if (distance <= sPlayerbotAIConfig.ContactDistance)
+        return true;
+
+    Creature* npc = bot->FindNearestCreature(data.currentTaskNpc.GetEntry(), INTERACTION_DISTANCE);
+    return npc && bot->GetNPCIfCanInteractWith(npc->GetGUID(), UNIT_NPC_FLAG_NONE);
 }

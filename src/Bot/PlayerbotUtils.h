@@ -12,17 +12,10 @@
 
 namespace ai::npc
 {
-    inline Creature* FindNpcByFlag(Player* bot, uint32 npcFlag, GuidVector const& candidates, ObjectGuid entryHint = ObjectGuid::Empty,
-                                   float entryRadius = 100.0f)
+    inline Creature* FindNpcByFlag(Player* bot, uint32 npcFlag, GuidVector const& candidates)
     {
         if (!bot)
             return nullptr;
-
-        if (uint32 entry = entryHint.GetEntry())
-        {
-            if (Creature* creature = bot->FindNearestCreature(entry, entryRadius))
-                return creature;
-        }
 
         for (ObjectGuid const& guid : candidates)
         {
