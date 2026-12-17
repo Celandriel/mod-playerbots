@@ -132,6 +132,7 @@ public:
 
 private:
     bool ExecuteAuctioneerTask(NewRpgInfo::GoCity& data);
+    bool ExecuteMailboxTask(NewRpgInfo::GoCity& data);
     bool ExecuteVendorTask(NewRpgInfo::GoCity& data);
     bool ExecuteRepairTask(NewRpgInfo::GoCity& data);
     bool ExecuteTrainerTask(NewRpgInfo::GoCity& data);

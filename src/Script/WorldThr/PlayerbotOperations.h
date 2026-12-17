@@ -11,6 +11,7 @@
 #include "Group.h"
 #include "GroupMgr.h"
 #include "GuildMgr.h"
+#include "Mail.h"
 #include "ObjectAccessor.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
@@ -697,6 +698,71 @@ private:
     ObjectGuid m_botGuid;
     ObjectGuid m_auctioneerGuid;
     WorldPacket m_packet;
+};
+
+class AuctionMailOperation : public PlayerbotOperation
+{
+public:
+    AuctionMailOperation(ObjectGuid botGuid, ObjectGuid mailboxGuid) : m_botGuid(botGuid), m_mailboxGuid(mailboxGuid) {}
+
+    bool Execute() override
+    {
+        Player* bot = ObjectAccessor::FindConnectedPlayer(m_botGuid);
+        if (!bot || !bot->GetGameObjectIfCanInteractWith(m_mailboxGuid, GAMEOBJECT_TYPE_MAILBOX))
+            return false;
+
+        // The mail handlers can erase entries from the mail list, so collect the IDs first.
+        time_t const now = time(nullptr);
+        std::vector<uint32> mailIds;
+        for (Mail const* mail : bot->GetMails())
+        {
+            if (mail->messageType == MAIL_AUCTION && mail->state != MAIL_STATE_DELETED && mail->deliver_time <= now)
+                mailIds.push_back(mail->messageID);
+        }
+
+        WorldSession* session = bot->GetSession();
+        for (uint32 mailId : mailIds)
+        {
+            Mail* mail = bot->GetMail(mailId);
+            if (!mail)
+                continue;
+
+            if (mail->money)
+            {
+                WorldPacket packet(CMSG_MAIL_TAKE_MONEY, 8 + 4);
+                packet << m_mailboxGuid << mailId;
+                session->HandleMailTakeMoney(packet);
+            }
+
+            // The handler removes each item from mail->items, so loop over a copy.
+            std::vector<MailItemInfo> const items = mail->items;
+            for (MailItemInfo const& item : items)
+            {
+                WorldPacket packet(CMSG_MAIL_TAKE_ITEM, 8 + 4 + 4);
+                packet << m_mailboxGuid << mailId << uint32(item.item_guid);
+                session->HandleMailTakeItem(packet);
+            }
+
+            if (mail->money || mail->HasItems())
+                continue;
+
+            WorldPacket packet(CMSG_MAIL_DELETE, 8 + 4 + 4);
+            packet << m_mailboxGuid << mailId << uint32(0);
+            session->HandleMailDelete(packet);
+        }
+
+        return true;
+    }
+
+    ObjectGuid GetBotGuid() const override { return m_botGuid; }
+    uint32 GetPriority() const override { return 50; }
+    std::string GetName() const override { return "AuctionMail"; }
+
+    bool IsValid() const override { return ObjectAccessor::FindConnectedPlayer(m_botGuid) != nullptr; }
+
+private:
+    ObjectGuid m_botGuid;
+    ObjectGuid m_mailboxGuid;
 };
 
 #endif

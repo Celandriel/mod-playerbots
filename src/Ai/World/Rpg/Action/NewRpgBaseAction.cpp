@@ -1252,6 +1252,18 @@ bool NewRpgBaseAction::BuildCityTasks(std::vector<NewRpgInfo::CityTask>& outTask
             return false;
     }
 
+    // Auction gold and items arrive by mail, so stop at a mailbox after the auctioneer.
+    TravelMgr::NpcLocation mailbox;
+    if (sPlayerbotAIConfig.EnableAuctionHouseBotting && (!outTaskList.empty() || HasCollectableAuctionMail(bot)) &&
+        sTravelMgr.SelectMailboxNear(cityPosition, cityZone, mailbox))
+    {
+        NewRpgInfo::CityTask task;
+        task.kind = NewRpgInfo::CityTaskType::Mailbox;
+        task.location = WorldPosition(mailbox.loc.GetMapId(), mailbox.loc.GetPositionX(), mailbox.loc.GetPositionY(),
+                                      mailbox.loc.GetPositionZ(), mailbox.loc.GetOrientation());
+        outTaskList.push_back(std::move(task));
+    }
+
     // 3. Resolve the remaining (common) services inside the destination city.
     //    Vendors/repairers/innkeepers/class trainers are plentiful, so a random
     //    pick keeps repeated trips from feeling robotic. Each is best-effort:

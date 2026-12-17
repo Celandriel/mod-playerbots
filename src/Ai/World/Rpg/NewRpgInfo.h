@@ -94,6 +94,7 @@ struct NewRpgInfo
     {
         Visit, //Initial state to get to a city.
         Auctioneer,
+        Mailbox,
         Vendor,       // sell junk at a general goods / vendor NPC
         RepairVendor, // repair gear at a repair-capable NPC
         Trainer,      // learn available spells from a class trainer

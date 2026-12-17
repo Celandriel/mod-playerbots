@@ -908,6 +908,7 @@ public:
     bool SelectCityServiceInZone(Player* bot, uint32 zoneId, CityServiceType service, NpcLocation& out);
     // Capitals on the map of cityZone are checked first.
     bool SelectCityServiceInAnyCapital(Player* bot, uint32 cityZone, CityServiceType service, NpcLocation& out);
+    bool SelectMailboxNear(WorldPosition const& pos, uint32 zoneId, NpcLocation& out) const;
     std::vector<WorldLocation> const& GetLocsPerLevelCache(uint8 level) { return locsPerLevelCache[level]; }
 
     template <class D, class W, class URBG>
@@ -1045,6 +1046,7 @@ private:
     };
     std::unordered_map<uint32, CityServiceLocations> hordeCityServiceCache;
     std::unordered_map<uint32, CityServiceLocations> allianceCityServiceCache;
+    std::unordered_map<uint32, std::vector<NpcLocation>> mailboxCache;  // only capitals and auction towns
     std::map<uint8, std::vector<WorldLocation>> locsPerLevelCache;
     std::unordered_map<uint32, std::vector<WorldLocation>> creatureSpawnsByTemplate;
     std::map<uint32, LevelBracket> zone2LevelBracket;

@@ -19,6 +19,7 @@ struct PlayerbotAuctionMarketSnapshot;
 
 class Item;
 class ObjectGuid;
+class Player;
 class PlayerbotAI;
 
 struct ItemTemplate;
@@ -68,6 +69,8 @@ struct AhItem
 using AhListMap = std::unordered_map<uint32, AhItemState>;
 
 bool IsItemSellableOnAh(PlayerbotAI* botAI, Item* item);
+
+bool HasCollectableAuctionMail(Player* bot);
 
 class AhSellAction : public Action
 {

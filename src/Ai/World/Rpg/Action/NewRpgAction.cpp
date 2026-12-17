@@ -28,8 +28,10 @@
 #include "PathGenerator.h"
 #include "Player.h"
 #include "PlayerbotAI.h"
+#include "PlayerbotOperations.h"
 #include "PlayerbotTextMgr.h"
 #include "PlayerbotUtils.h"
+#include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "QuestDef.h"
 #include "Random.h"
@@ -831,6 +833,9 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
         }
         NewRpgInfo::CityTask next = std::move(data.taskList.front());
         data.taskList.erase(data.taskList.begin());
+        if (next.kind == NewRpgInfo::CityTaskType::Mailbox && !HasCollectableAuctionMail(bot))
+            return true;
+
         data.currentTaskKind = next.kind;
         data.currentTaskNpc = next.npc;
         data.currentTaskLocation = next.location;
@@ -851,6 +856,9 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
             break;
         case NewRpgInfo::CityTaskType::Auctioneer:
             stillWorking = ExecuteAuctioneerTask(data);
+            break;
+        case NewRpgInfo::CityTaskType::Mailbox:
+            stillWorking = ExecuteMailboxTask(data);
             break;
         case NewRpgInfo::CityTaskType::Vendor:
             stillWorking = ExecuteVendorTask(data);
@@ -944,6 +952,33 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
     return true;
 }
 
+bool NewRpgGoCityAction::ExecuteMailboxTask(NewRpgInfo::GoCity& data)
+{
+    if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
+        return false;
+
+    // The world thread collects the mail, so the result comes some ticks later.
+    constexpr uint32 maxMailWaitTicks = 30;
+    if (data.currentTaskAttempts >= maxMailWaitTicks || !HasCollectableAuctionMail(bot))
+    {
+        if (data.currentTaskAttempts)
+            botAI->DoSpecificAction("equip upgrade", Event(), true);
+        return false;
+    }
+
+    if (!data.currentTaskAttempts)
+    {
+        constexpr float mailboxSearchRange = 10.0f;
+        GameObject* mailbox = bot->FindNearestGameObjectOfType(GAMEOBJECT_TYPE_MAILBOX, mailboxSearchRange);
+        if (!mailbox || !PlayerbotWorldThreadProcessor::instance().QueueOperation(
+                            std::make_unique<AuctionMailOperation>(bot->GetGUID(), mailbox->GetGUID())))
+            return false;
+    }
+
+    ++data.currentTaskAttempts;
+    return true;
+}
+
 bool NewRpgGoCityAction::ExecuteVendorTask(NewRpgInfo::GoCity& data)
 {
     // The sell action reports success without a vendor, so check for one first.
@@ -996,6 +1031,12 @@ bool NewRpgGoCityAction::HasReachedTask(NewRpgInfo::GoCity const& data)
     // The NPC can be dead or away, so arrival at the location is also sufficient.
     if (distance <= sPlayerbotAIConfig.ContactDistance)
         return true;
+
+    if (data.currentTaskKind == NewRpgInfo::CityTaskType::Mailbox)
+    {
+        GameObject* mailbox = bot->FindNearestGameObjectOfType(GAMEOBJECT_TYPE_MAILBOX, INTERACTION_DISTANCE);
+        return mailbox && bot->GetGameObjectIfCanInteractWith(mailbox->GetGUID(), GAMEOBJECT_TYPE_MAILBOX);
+    }
 
     Creature* npc = bot->FindNearestCreature(data.currentTaskNpc.GetEntry(), INTERACTION_DISTANCE);
     return npc && bot->GetNPCIfCanInteractWith(npc->GetGUID(), UNIT_NPC_FLAG_NONE);

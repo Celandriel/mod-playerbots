@@ -17,6 +17,7 @@
 #include "ItemPackets.h"
 #include "ItemUsageValue.h"
 #include "Log.h"
+#include "Mail.h"
 #include "PlayerbotOperations.h"
 #include "PlayerbotUtils.h"
 #include "PlayerbotWorldThreadProcessor.h"
@@ -41,6 +42,22 @@ bool IsItemSellableOnAh(PlayerbotAI* botAI, Item* item)
 
     // Expensive check last.
     return botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", entry)->Get() == ITEM_USAGE_AH;
+}
+
+bool HasCollectableAuctionMail(Player* bot)
+{
+    bool const hasBagSpace = bot->GetFreeInventorySpace() > 0;
+    time_t const now = time(nullptr);
+    for (Mail const* mail : bot->GetMails())
+    {
+        if (mail->messageType != MAIL_AUCTION || mail->state == MAIL_STATE_DELETED || mail->deliver_time > now)
+            continue;
+
+        if (mail->money || (hasBagSpace && mail->HasItems()))
+            return true;
+    }
+
+    return false;
 }
 
 bool AhSellAction::PostAuctionSell(Item* item, ItemTemplate const* proto, ObjectGuid const& auctioneerGuid,

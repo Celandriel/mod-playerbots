@@ -4767,6 +4767,34 @@ bool TravelMgr::SelectCityServiceInAnyCapital(Player* bot, uint32 cityZone, City
     return true;
 }
 
+bool TravelMgr::SelectMailboxNear(WorldPosition const& pos, uint32 zoneId, NpcLocation& out) const
+{
+    auto const zoneItr = mailboxCache.find(zoneId);
+    if (zoneItr == mailboxCache.end())
+        return false;
+
+    NpcLocation const* nearest = nullptr;
+    float nearestDistance = FLT_MAX;
+    for (NpcLocation const& mailbox : zoneItr->second)
+    {
+        if (mailbox.loc.GetMapId() != pos.GetMapId())
+            continue;
+
+        float const distance = mailbox.loc.GetExactDist(pos.GetPositionX(), pos.GetPositionY(), pos.GetPositionZ());
+        if (distance < nearestDistance)
+        {
+            nearest = &mailbox;
+            nearestDistance = distance;
+        }
+    }
+
+    if (!nearest)
+        return false;
+
+    out = *nearest;
+    return true;
+}
+
 std::vector<WorldLocation> TravelMgr::GetValidQuestGiverLocations(Player* bot)
 {
     std::vector<WorldLocation> out;
@@ -5156,6 +5184,45 @@ void TravelMgr::PrepareDestinationCache()
 
             auctioneerCount++;
         }
+    }
+
+    for (auto const& [guid, goData] : sObjectMgr->GetAllGOData())
+    {
+        GameObjectTemplate const* goTemplate = sObjectMgr->GetGameObjectTemplate(goData.id);
+        if (!goTemplate || goTemplate->type != GAMEOBJECT_TYPE_MAILBOX || !(goData.phaseMask & PHASEMASK_NORMAL))
+            continue;
+
+        uint16 const mapId = goData.mapid;
+        if (std::find(sPlayerbotAIConfig.RandomBotMaps.begin(), sPlayerbotAIConfig.RandomBotMaps.end(), mapId) ==
+            sPlayerbotAIConfig.RandomBotMaps.end())
+            continue;
+
+        Map* map = sMapMgr->FindMap(mapId, 0);
+        if (!map)
+            continue;
+
+        AreaTableEntry const* area =
+            sAreaTableStore.LookupEntry(map->GetAreaId(PHASEMASK_NORMAL, goData.posX, goData.posY, goData.posZ));
+        if (!area)
+            continue;
+
+        uint32 const zoneId = area->zone ? area->zone : area->ID;
+        auto hasAuctioneer = [mapId, zoneId](auto const& cache)
+        {
+            auto const mapItr = cache.find(mapId);
+            return mapItr != cache.end() && mapItr->second.count(zoneId);
+        };
+        if (!FindCapitalByZone(zoneId) && !hasAuctioneer(hordeAuctioneerCache) &&
+            !hasAuctioneer(allianceAuctioneerCache))
+            continue;
+
+        NpcLocation mailbox;
+        mailbox.loc = WorldLocation(mapId, goData.posX + std::cos(goData.orientation) * 2.0f,
+                                    goData.posY + std::sin(goData.orientation) * 2.0f, goData.posZ + 0.5f,
+                                    goData.orientation + M_PI);
+        mailbox.entry = goData.id;
+        mailbox.zoneId = zoneId;
+        mailboxCache[zoneId].push_back(mailbox);
     }
 
     // Process temporary caches
