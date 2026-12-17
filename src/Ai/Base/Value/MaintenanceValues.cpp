@@ -6,6 +6,7 @@
 
 #include "MaintenanceValues.h"
 
+#include <algorithm>
 #include <unordered_set>
 
 #include "Bag.h"
@@ -80,36 +81,6 @@ uint32 AhSellListValue::ComputeBagFingerprint()
     return hash;
 }
 
-bool AhSellListValue::IsItemSellableOnAh(Item* item) const
-{
-    if (!item)
-        return false;
-
-    ItemTemplate const* proto = item->GetTemplate();
-    if (!proto || !item->CanBeTraded())
-        return false;
-
-    // Cheap pre-filter — skip items that are clearly not AH material
-    if (!BotAuctionUtils::IsAuctionableGear(proto))
-        return false;
-
-    if (proto->Bonding == BIND_WHEN_PICKED_UP || proto->Bonding == BIND_QUEST_ITEM)
-        return false;
-
-    uint32 entry = item->GetEntry();
-    if (sPlayerbotAIConfig.IsInAuctionHouseExcludedItemList(entry))
-        return false;
-
-    if (!sBotAHUtil.GetPolicy(entry).sellable)
-        return false;
-
-    // Expensive check last
-    if (AI_VALUE2(ItemUsage, "item usage", entry) != ITEM_USAGE_AH)
-        return false;
-
-    return true;
-}
-
 AhListMap& AhSellListValue::Get()
 {
     CheckInventory();
@@ -138,7 +109,7 @@ void AhSellListValue::CheckInventory()
     for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
     {
         Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, i);
-        if (IsItemSellableOnAh(item))
+        if (IsItemSellableOnAh(botAI, item))
             newItemEntries.insert(item->GetEntry());
     }
 
@@ -151,7 +122,7 @@ void AhSellListValue::CheckInventory()
         for (uint32 i = 0; i < pBag->GetBagSize(); ++i)
         {
             Item* item = bot->GetItemByPos(bag, i);
-            if (IsItemSellableOnAh(item))
+            if (IsItemSellableOnAh(botAI, item))
                 newItemEntries.insert(item->GetEntry());
         }
     }
@@ -174,7 +145,10 @@ bool ShouldAHSellValue::Calculate()
     if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
         return false;
 
-    return !AI_VALUE(AhListMap&, "ah sell list").empty();
+    AhListMap const& sellList = AI_VALUE(AhListMap&, "ah sell list");
+    time_t const now = time(nullptr);
+    return std::any_of(sellList.begin(), sellList.end(),
+                       [now](auto const& itemState) { return !itemState.second.IsCoolingDown(now); });
 }
 
 bool AhBuyListValue::IsSlotWeak(uint8 slot) const
@@ -240,7 +214,7 @@ bool ShouldAHBuyValue::Calculate()
     if (!gearBudget)
         return false;
 
-    // Any Idle or expired-Failed slot counts as actionable. PendingCheck-only
+    // Any Idle or expired-Cooldown slot counts as actionable. PendingCheck-only
     // or cooldown-only states shouldn't trigger a city trip.
     auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
     time_t now = time(nullptr);
@@ -248,7 +222,7 @@ bool ShouldAHBuyValue::Calculate()
     {
         if (kv.second.status == AhStatus::Idle)
             return true;
-        else if (kv.second.status == AhStatus::Failed && now >= kv.second.retryAfter)
+        else if (kv.second.status == AhStatus::Cooldown && now >= kv.second.retryAfter)
             return true;
     }
     return false;

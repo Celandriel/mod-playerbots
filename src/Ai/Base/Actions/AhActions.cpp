@@ -6,19 +6,40 @@
 
 #include "AhActions.h"
 
+#include <algorithm>
 #include <unordered_map>
 
+#include "BotAHUtil.h"
 #include "BudgetValues.h"
 #include "Event.h"
-#include "PlayerbotUtils.h"
 #include "ItemPackets.h"
 #include "ItemUsageValue.h"
 #include "Log.h"
-#include "BotAHUtil.h"
 #include "PlayerbotOperations.h"
+#include "PlayerbotUtils.h"
 #include "PlayerbotWorldThreadProcessor.h"
 #include "Playerbots.h"
 #include "StatsWeightCalculator.h"
+
+bool IsItemSellableOnAh(PlayerbotAI* botAI, Item* item)
+{
+    if (!item || !item->CanBeTraded() || item->GetUInt32Value(ITEM_FIELD_DURATION))
+        return false;
+
+    ItemTemplate const* proto = item->GetTemplate();
+    if (!proto || proto->HasFlag(ITEM_FLAG_CONJURED) || !BotAuctionUtils::IsAuctionableGear(proto))
+        return false;
+
+    if (proto->Bonding == BIND_WHEN_PICKED_UP || proto->Bonding == BIND_QUEST_ITEM)
+        return false;
+
+    uint32 const entry = item->GetEntry();
+    if (sPlayerbotAIConfig.IsInAuctionHouseExcludedItemList(entry) || !sBotAHUtil.GetPolicy(entry).sellable)
+        return false;
+
+    // Expensive check last.
+    return botAI->GetAiObjectContext()->GetValue<ItemUsage>("item usage", entry)->Get() == ITEM_USAGE_AH;
+}
 
 bool AhSellAction::PostAuctionSell(Item* item, ItemTemplate const* proto, ObjectGuid const& auctioneerGuid,
     uint32 auctioneerFaction, PlayerbotAuctionItemPolicy const& policy, uint32 itemCount, uint32 unitPrice,
@@ -85,6 +106,28 @@ bool AhSellAction::QueueMarketQuery(ItemTemplate const* proto, ObjectGuid const&
     return PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(queryOp));
 }
 
+Item* AhSellAction::FindSellableItem(uint32 entry, uint32& sellableCount)
+{
+    sellableCount = 0;
+
+    // Bags only: GetItemByEntry also returns equipped items.
+    for (Item* item : botAI->GetInventoryItems())
+    {
+        if (!item || item->GetEntry() != entry || !IsItemSellableOnAh(botAI, item))
+            continue;
+
+        uint32 const totalCount = bot->GetItemCount(entry, true);
+        uint32 const keepCount = ItemUsageValue(botAI).GetMaterialReserve(item->GetTemplate());
+        if (totalCount <= keepCount)
+            return nullptr;
+
+        sellableCount = totalCount - keepCount;
+        return item;
+    }
+
+    return nullptr;
+}
+
 bool AhSellAction::Execute(Event /*event*/)
 {
     if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
@@ -94,82 +137,82 @@ bool AhSellAction::Execute(Event /*event*/)
     if (sellList.empty())
         return false;
 
-    GuidVector npcs = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest npcs")->Get();
+    GuidVector npcs = AI_VALUE(GuidVector, "nearest npcs");
     Creature* auctioneer = ai::npc::FindNpcByFlag(bot, UNIT_NPC_FLAG_AUCTIONEER, npcs);
     if (!auctioneer)
         return false;
 
     ObjectGuid auctioneerGuid = auctioneer->GetGUID();
     uint32 auctioneerFaction = auctioneer->GetFaction();
-    time_t now = time(nullptr);
+    time_t const now = time(nullptr);
 
-    // Scan-pick: first Complete, else first Idle+cache-hit, else first Idle.
     uint32 readyItem = 0;
     uint32 idleItem = 0;
+    bool searchInFlight = false;
 
-    for (auto& kv : sellList)
+    for (auto& [itemEntry, state] : sellList)
     {
-        AhItemState& st = kv.second;
+        if (state.status == AhStatus::Cooldown && now >= state.retryAfter)
+            state = AhItemState{};
 
-        if (st.status == AhStatus::Failed && now >= st.retryAfter)
+        switch (state.status)
         {
-            st.status = AhStatus::Idle;
-            st.retryAfter = 0;
-        }
+            case AhStatus::Watch:
+                // Post one item at a time, because the core does not name the item when a post fails.
+                if (now - state.changedAt <= AH_RESPONSE_TIMEOUT_SECONDS)
+                    return false;
 
-        if (st.status == AhStatus::Complete)
-        {
-            readyItem = kv.first;
-            break;
-        }
-
-        if (st.status == AhStatus::PendingCheck)
-        {
-            // Scan response never arrived. Tombstone the cache so the next
-            // pass posts at template price with default purchasing rules
-            // instead of looping back into NoData.
-            if (now - st.changedAt > AH_PENDING_CHECK_TIMEOUT_SECONDS)
-            {
-                sBotAHUtil.StoreMarketSnapshot(
-                    kv.first, auctioneerFaction, PlayerbotAuctionMarketSnapshot{});
-                st.status = AhStatus::Complete;
-                st.changedAt = now;
-            }
-            continue;
-        }
-
-        if (st.status == AhStatus::Idle)
-        {
-            if (sBotAHUtil.GetMarketSnapshot(kv.first, auctioneerFaction))
-            {
-                readyItem = kv.first;
+                state.StartCooldown(now, AH_SELL_COOLDOWN_SECONDS);
                 break;
-            }
-            if (!idleItem)
-                idleItem = kv.first;
+            case AhStatus::PendingCheck:
+                // An empty result makes the item post at the template price.
+                if (now - state.changedAt > AH_RESPONSE_TIMEOUT_SECONDS)
+                {
+                    sBotAHUtil.StoreMarketSnapshot(itemEntry, auctioneerFaction, PlayerbotAuctionMarketSnapshot{});
+                    state.status = AhStatus::Complete;
+                    state.changedAt = now;
+                }
+                else
+                    searchInFlight = true;
+                break;
+            case AhStatus::Complete:
+                if (!readyItem)
+                    readyItem = itemEntry;
+                break;
+            case AhStatus::Idle:
+                if (!idleItem)
+                    idleItem = itemEntry;
+                break;
+            default:
+                break;
         }
     }
 
-    if (!readyItem && !idleItem)
+    if (!readyItem && searchInFlight)
         return false;
 
-    uint32 entry = readyItem ? readyItem : idleItem;
-    AhItemState& st = sellList[entry];
+    uint32 const entry = readyItem ? readyItem : idleItem;
+    if (!entry)
+        return false;
 
-    Item* item = bot->GetItemByEntry(entry);
-    ItemTemplate const* proto = item ? item->GetTemplate() : nullptr;
-    if (!item || !proto)
+    uint32 sellableCount = 0;
+    Item* item = FindSellableItem(entry, sellableCount);
+    if (!item)
     {
         sellList.erase(entry);
-        return false;  // inventory moved — next reconcile drops the entry.
+        return false;
     }
-    PlayerbotAuctionItemPolicy policy = sBotAHUtil.GetPolicy(entry);
-    if (!policy.chanceToSell || urand(1, 100) > policy.chanceToSell)
-        return false;
 
-    uint32 itemCount = BotAuctionUtils::GetAuctionStackCount(item, policy);
-    if (!itemCount)
+    AhItemState& state = sellList[entry];
+    ItemTemplate const* proto = item->GetTemplate();
+    PlayerbotAuctionItemPolicy policy = sBotAHUtil.GetPolicy(entry);
+
+    // Roll once per post, not once per tick.
+    if (state.status == AhStatus::Idle && urand(1, 100) > policy.chanceToSell)
+    {
+        state.StartCooldown(now, AH_SELL_COOLDOWN_SECONDS);
         return false;
+    }
 
     uint32 unitPrice = 0;
     PlayerbotAuctionMarketSnapshot marketSnapshot;
@@ -179,20 +222,28 @@ bool AhSellAction::Execute(Event /*event*/)
     if (priceStatus == BotAuctionUtils::AuctionPriceStatus::NoData)
     {
         if (!QueueMarketQuery(proto, auctioneerGuid))
+        {
+            state.StartCooldown(now, AH_SELL_COOLDOWN_SECONDS);
             return false;
+        }
 
-        st.status = AhStatus::PendingCheck;
-        st.changedAt = now;
-        st.retryAfter = 0;
+        state.status = AhStatus::PendingCheck;
+        state.changedAt = now;
+        return true;
+    }
+
+    uint32 const itemCount = std::min(BotAuctionUtils::GetAuctionStackCount(item, policy), sellableCount);
+    if (!itemCount ||
+        !PostAuctionSell(item, proto, auctioneerGuid, auctioneerFaction, policy, itemCount, unitPrice, marketSnapshot))
+    {
+        state.StartCooldown(now, AH_SELL_COOLDOWN_SECONDS);
         return false;
     }
 
-    // Blended or TemplateOnly — post and reset state. Next reconcile drops
-    // the entry if the item has left inventory.
-    bool posted = PostAuctionSell(item, proto, auctioneerGuid, auctioneerFaction,
-        policy, itemCount, unitPrice, marketSnapshot);
-    st = AhItemState{};
-    return posted;
+    // AhCommandResultAction changes the state when the core answers.
+    state.status = AhStatus::Watch;
+    state.changedAt = now;
+    return true;
 }
 
 bool AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget, uint32 auctioneerFaction,
@@ -410,7 +461,7 @@ bool AhSearchResultAction::Execute(Event event)
     {
         time_t now = time(nullptr);
         AhItemState& st = buyList[pendingSlot];
-        st.status = AhStatus::Failed;
+        st.status = AhStatus::Cooldown;
         st.auctionId = 0;
         st.changedAt = now;
         st.retryAfter = now + AH_BUY_SLOT_COOLDOWN_SECONDS;
@@ -438,7 +489,7 @@ bool AhSearchResultAction::Execute(Event event)
     }
     else
     {
-        st.status = AhStatus::Failed;
+        st.status = AhStatus::Cooldown;
         st.auctionId = 0;
         st.retryAfter = now + AH_BUY_SLOT_COOLDOWN_SECONDS;
     }
@@ -463,8 +514,28 @@ bool AhCommandResultAction::Execute(Event event)
     uint32 auctionId, action, errorCode;
     p >> auctionId >> action >> errorCode;
 
-    // Only bid results matter for buy-side state; sell/cancel errors are
-    // logged at the core level and don't drive our state machine.
+    time_t const now = time(nullptr);
+
+    if (action == AUCTION_SELL_ITEM)
+    {
+        for (auto& [itemEntry, state] : AI_VALUE(AhListMap&, "ah sell list"))
+        {
+            if (state.status != AhStatus::Watch)
+                continue;
+
+            // The bot can have more stacks of the item, so do not start a cooldown after a successful post.
+            if (errorCode == ERR_AUCTION_OK)
+                state = AhItemState{};
+            else
+                state.StartCooldown(now, AH_SELL_COOLDOWN_SECONDS);
+
+            LOG_DEBUG("playerbots", "[AH Cmd] Bot {} post of item {} finished (err={})", bot->GetName(), itemEntry,
+                      errorCode);
+            return true;
+        }
+        return false;
+    }
+
     constexpr uint32 AUCTION_PLACE_BID = 2;
     if (action != AUCTION_PLACE_BID || errorCode == 0)
     {

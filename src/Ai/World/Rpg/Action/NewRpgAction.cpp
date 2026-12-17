@@ -37,6 +37,7 @@
 #include "TravelMgr.h"
 #include "WaypointMovementGenerator.h"
 #include "G3D/Vector2.h"
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -886,25 +887,16 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
     if (!auctioneer)
         return RetryIfNotDone(data, false);
 
-    auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
-    time_t now = time(nullptr);
+    time_t const now = time(nullptr);
 
-    // Drop Failed entries as we go — reconcile will re-insert them as Idle
-    // from inventory next pass if the item is still bag-side. First non-Failed
-    // entry hands off to AhSellAction and ends this tick.
-    for (auto it = sellList.begin(); it != sellList.end(); )
+    AhListMap const& sellList = AI_VALUE(AhListMap&, "ah sell list");
+    if (std::any_of(sellList.begin(), sellList.end(),
+                    [now](auto const& itemState) { return !itemState.second.IsCoolingDown(now); }))
     {
-        if (it->second.status == AhStatus::Failed)
-        {
-            it = sellList.erase(it);
-            continue;
-        }
         botAI->DoSpecificAction("ah sell", Event(), true);
         return true;
     }
 
-    // Advance state and fire one query per Idle slot. Stuck PendingCheck
-    // (>10s) is cooled down to recover from lost response packets.
     auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
     bool pendingInFlight = false;
     for (auto& buyKeyValue : buyList)
@@ -913,11 +905,11 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
 
         if (ahItemState.status == AhStatus::PendingCheck)
         {
-            if (now - ahItemState.changedAt > AH_PENDING_CHECK_TIMEOUT_SECONDS)
+            if (now - ahItemState.changedAt > AH_RESPONSE_TIMEOUT_SECONDS)
             {
-                ahItemState.status = AhStatus::Failed;
+                ahItemState.status = AhStatus::Cooldown;
                 ahItemState.changedAt = now;
-                ahItemState.retryAfter = now + AH_FAILED_BACKOFF_SECONDS;
+                ahItemState.retryAfter = now + AH_LOST_SEARCH_BACKOFF_SECONDS;
             }
             else
                 pendingInFlight = true;
@@ -928,7 +920,7 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
             continue;
 
         // If, somehow, the bot is still here after the cooldown, let us re-check.
-        if (ahItemState.status == AhStatus::Failed && now >= ahItemState.retryAfter)
+        if (ahItemState.status == AhStatus::Cooldown && now >= ahItemState.retryAfter)
         {
             ahItemState.status = AhStatus::Idle;
             ahItemState.retryAfter = 0;

@@ -707,6 +707,7 @@ private:
             PlayerbotAuctionItemPolicy policy;
             policy.sellable = fields[1].Get<uint8>() != 0;
             policy.chanceToSell = std::min<uint32>(100, fields[2].Get<uint32>());
+            policy.sellable = policy.sellable && policy.chanceToSell > 0;
             policy.minStackCount = fields[3].Get<uint16>();
             policy.maxStackCount = fields[4].Get<uint16>();
             policy.minBidPct = std::max<uint32>(1, fields[5].Get<uint32>());

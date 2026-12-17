@@ -72,7 +72,6 @@ public:
     AhListMap& Get() override;
 
 private:
-    bool IsItemSellableOnAh(Item* item) const;
     uint32 ComputeBagFingerprint();
     void CheckInventory();
 

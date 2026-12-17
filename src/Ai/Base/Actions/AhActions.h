@@ -26,23 +26,34 @@ struct ItemTemplate;
 enum class AhStatus : uint8
 {
     Idle,
-    PendingCheck,
-    Watch,
-    Complete,
-    Failed,
+    PendingCheck,  // a search is in flight
+    Watch,         // sell: a post is in flight; buy: a bid is in flight or active
+    Complete,      // sell: the price is known, ready to post
+    Cooldown,      // no action before retryAfter
 };
 
 struct AhItemState
 {
     AhStatus status = AhStatus::Idle;
     time_t changedAt = 0;
-    time_t retryAfter = 0;
+    time_t retryAfter = 0;  // end of the cooldown
     uint32 auctionId = 0;
+
+    void StartCooldown(time_t now, time_t duration)
+    {
+        status = AhStatus::Cooldown;
+        changedAt = now;
+        retryAfter = now + duration;
+        auctionId = 0;
+    }
+
+    [[nodiscard]] bool IsCoolingDown(time_t now) const { return status == AhStatus::Cooldown && now < retryAfter; }
 };
 
-constexpr time_t AH_PENDING_CHECK_TIMEOUT_SECONDS = 3;    // drop stuck PendingCheck
-constexpr time_t AH_FAILED_BACKOFF_SECONDS = MINUTE;      // sell cooldown after Failed
-constexpr time_t AH_BUY_SLOT_COOLDOWN_SECONDS = HOUR;     // buy-slot cooldown after a bid or empty result
+constexpr time_t AH_RESPONSE_TIMEOUT_SECONDS = 3;          // longest wait for a search, post or bid response
+constexpr time_t AH_LOST_SEARCH_BACKOFF_SECONDS = MINUTE;  // buy slot, after a lost search response
+constexpr time_t AH_SELL_COOLDOWN_SECONDS = HOUR;          // sell item, after a rejected post or a failed sell roll
+constexpr time_t AH_BUY_SLOT_COOLDOWN_SECONDS = HOUR;      // buy slot, after a purchase or a fruitless search
 
 // Auction-house candidate shortlist entry produced by AhSearchResultAction's
 // parse phase and consumed by the bid phase.
@@ -57,6 +68,8 @@ struct AhItem
 
 using AhListMap = std::unordered_map<uint32, AhItemState>;
 
+bool IsItemSellableOnAh(PlayerbotAI* botAI, Item* item);
+
 class AhSellAction : public Action
 {
 public:
@@ -65,10 +78,12 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool PostAuctionSell(Item* item, ItemTemplate const* proto, ObjectGuid const& auctioneerGuid, uint32 auctioneerFaction,
-        PlayerbotAuctionItemPolicy const& policy, uint32 itemCount, uint32 unitPrice,
+    bool PostAuctionSell(Item* item, ItemTemplate const* proto, ObjectGuid const& auctioneerGuid,
+        uint32 auctioneerFaction, PlayerbotAuctionItemPolicy const& policy, uint32 itemCount, uint32 unitPrice,
         PlayerbotAuctionMarketSnapshot const& marketSnapshot);
     bool QueueMarketQuery(ItemTemplate const* proto, ObjectGuid const& auctioneerGuid);
+    // sellableCount is the number of units above the material reserve.
+    Item* FindSellableItem(uint32 entry, uint32& sellableCount);
 };
 
 class AhSearchResultAction : public Action
