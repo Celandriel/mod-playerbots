@@ -10,6 +10,7 @@
 #include "AreaDefines.h"
 #include "BotAHUtil.h"
 #include "BroadcastHelper.h"
+#include "BudgetValues.h"
 #include "ChatHelper.h"
 #include "DBCStores.h"
 #include "GossipDef.h"
@@ -897,51 +898,50 @@ bool NewRpgGoCityAction::ExecuteAuctioneerTask(NewRpgInfo::GoCity& data)
         return true;
     }
 
+    // The core does not name the slot in its answers, so do only one search or bid at a time.
+    bool waitForResponse = false;
+    uint8 idleSlot = NULL_SLOT;
     auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
-    bool pendingInFlight = false;
-    for (auto& buyKeyValue : buyList)
+    for (auto& [slot, state] : buyList)
     {
-        AhItemState& ahItemState = buyKeyValue.second;
-
-        if (ahItemState.status == AhStatus::PendingCheck)
+        if (state.status == AhStatus::PendingCheck)
         {
-            if (now - ahItemState.changedAt > AH_RESPONSE_TIMEOUT_SECONDS)
-            {
-                ahItemState.status = AhStatus::Cooldown;
-                ahItemState.changedAt = now;
-                ahItemState.retryAfter = now + AH_LOST_SEARCH_BACKOFF_SECONDS;
-            }
+            if (now - state.changedAt > AH_RESPONSE_TIMEOUT_SECONDS)
+                state.StartCooldown(now, AH_LOST_SEARCH_BACKOFF_SECONDS);
             else
-                pendingInFlight = true;
-
-            continue;
+                waitForResponse = true;
         }
-        if (ahItemState.status == AhStatus::Watch || ahItemState.status == AhStatus::Complete)
-            continue;
-
-        // If, somehow, the bot is still here after the cooldown, let us re-check.
-        if (ahItemState.status == AhStatus::Cooldown && now >= ahItemState.retryAfter)
+        else if (state.status == AhStatus::Watch && state.retryAfter)
         {
-            ahItemState.status = AhStatus::Idle;
-            ahItemState.retryAfter = 0;
+            // The core does not answer some invalid bids.
+            if (now > state.retryAfter)
+                state.StartCooldown(now, AH_BUY_SLOT_COOLDOWN_SECONDS);
+            else
+                waitForResponse = true;
         }
+        else if (state.status == AhStatus::Cooldown && !state.IsCoolingDown(now))
+            state = AhItemState{};
 
-        if (ahItemState.status == AhStatus::Idle)
-        {
-            uint8 targetSlot = buyKeyValue.first;
-            BotAuctionUtils::SendAhSearchForSlot(bot, auctioneer, targetSlot);
-            AhItemState& st = buyList[targetSlot];
-            st.status = AhStatus::PendingCheck;
-            st.changedAt = now;
-            return true;
-        }
+        if (state.status == AhStatus::Idle && idleSlot == NULL_SLOT)
+            idleSlot = static_cast<uint8>(slot);
     }
 
-    if (pendingInFlight)
+    if (waitForResponse)
         return true;
 
-    // Nothing actionable left for the auctioneer this trip.
-    return false;
+    if (idleSlot == NULL_SLOT || !AI_VALUE2(uint32, "free money for", uint32(NeedMoneyFor::gear)))
+        return false;
+
+    AhItemState& idleState = buyList[idleSlot];
+    if (BotAuctionUtils::SendAhSearchForSlot(bot, auctioneer, idleSlot))
+    {
+        idleState.status = AhStatus::PendingCheck;
+        idleState.changedAt = now;
+    }
+    else
+        idleState.StartCooldown(now, AH_LOST_SEARCH_BACKOFF_SECONDS);
+
+    return true;
 }
 
 bool NewRpgGoCityAction::ExecuteVendorTask(NewRpgInfo::GoCity& data)

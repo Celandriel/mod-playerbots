@@ -9,6 +9,7 @@
 
 #include <ctime>
 #include <unordered_map>
+#include <vector>
 
 #include "Action.h"
 #include "Common.h"
@@ -36,7 +37,7 @@ struct AhItemState
 {
     AhStatus status = AhStatus::Idle;
     time_t changedAt = 0;
-    time_t retryAfter = 0;  // end of the cooldown
+    time_t retryAfter = 0;  // Cooldown: end of the cooldown. Buy-side Watch: response deadline, 0 = bid confirmed.
     uint32 auctionId = 0;
 
     void StartCooldown(time_t now, time_t duration)
@@ -55,15 +56,13 @@ constexpr time_t AH_LOST_SEARCH_BACKOFF_SECONDS = MINUTE;  // buy slot, after a 
 constexpr time_t AH_SELL_COOLDOWN_SECONDS = HOUR;          // sell item, after a rejected post or a failed sell roll
 constexpr time_t AH_BUY_SLOT_COOLDOWN_SECONDS = HOUR;      // buy slot, after a purchase or a fruitless search
 
-// Auction-house candidate shortlist entry produced by AhSearchResultAction's
-// parse phase and consumed by the bid phase.
 struct AhItem
 {
     uint32 auctionId;
     uint32 itemEntry;
-    uint32 buyout;
-    uint32 bidPrice;
-    uint32 itemCount;
+    int32 randomPropertyId;
+    uint32 price;
+    bool isBuyout;
 };
 
 using AhListMap = std::unordered_map<uint32, AhItemState>;
@@ -94,9 +93,11 @@ public:
     bool Execute(Event event) override;
 
 private:
-    bool ParseAuctionPacket(WorldPacket& p, uint32 gearBudget, uint32 auctioneerFaction, std::vector<AhItem>& buyCandidates);
-    AhItem const* PickBestCandidate(std::vector<AhItem> const& buyCandidates);
-    bool PostAuctionBid(AhItem const& candidate, ObjectGuid auctioneerGuid, uint32 auctioneerFaction, uint32 gearBudget);
+    // If targetSlot is NULL_SLOT, the function only stores the prices.
+    void ParseAuctionPacket(WorldPacket& p, uint32 gearBudget, uint32 auctioneerFaction, uint8 targetSlot,
+                            std::vector<AhItem>& buyCandidates);
+    AhItem const* PickBestUpgrade(std::vector<AhItem> const& buyCandidates);
+    bool PostAuctionBid(AhItem const& candidate, ObjectGuid auctioneerGuid, uint32 auctioneerFaction);
 };
 
 class AhCommandResultAction : public Action

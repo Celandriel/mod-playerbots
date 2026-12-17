@@ -7,7 +7,9 @@
 #include "AhActions.h"
 
 #include <algorithm>
+#include <string>
 #include <unordered_map>
+#include <utility>
 
 #include "BotAHUtil.h"
 #include "BudgetValues.h"
@@ -246,22 +248,34 @@ bool AhSellAction::Execute(Event /*event*/)
     return true;
 }
 
-bool AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget, uint32 auctioneerFaction,
-                                              std::vector<AhItem>& buyCandidates)
+// FindEquipSlot can return the other slot of a ring, trinket or weapon pair.
+static uint8 GetFirstSlotOfPair(uint8 slot)
+{
+    switch (slot)
+    {
+        case EQUIPMENT_SLOT_FINGER2:
+            return EQUIPMENT_SLOT_FINGER1;
+        case EQUIPMENT_SLOT_TRINKET2:
+            return EQUIPMENT_SLOT_TRINKET1;
+        case EQUIPMENT_SLOT_OFFHAND:
+            return EQUIPMENT_SLOT_MAINHAND;
+        default:
+            return slot;
+    }
+}
+
+void AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget, uint32 auctioneerFaction,
+                                              uint8 targetSlot, std::vector<AhItem>& buyCandidates)
 {
     uint32 count;
     p >> count;
 
-    auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
-    auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
-
-    // Empty responses are not tombstoned here: with multiple sell-side queries
-    // potentially in flight, we cannot tell which item this empty response is
-    // for. The PendingCheck timeout in AhSellAction::Execute handles that case.
+    // An empty response does not name its item. The timeout in AhSellAction handles it.
     if (!count)
-        return false;
+        return;
 
-    buyCandidates.reserve(std::min(count, uint32(50)));
+    auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
+    buyCandidates.reserve(std::min<uint32>(count, MAX_AUCTIONS_PER_PAGE));
 
     // Per-item aggregation for cache write-through.
     struct Aggregate { uint32 minUnit = 0; uint64 totalUnit = 0; uint32 sampleCount = 0; };
@@ -303,32 +317,24 @@ bool AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
             ++aggregate.sampleCount;
         }
 
-        if (ownerGuid == bot->GetGUID())
+        if (targetSlot == NULL_SLOT || ownerGuid == bot->GetGUID() || bidderGuid == bot->GetGUID())
             continue;
 
-        // Skip items we're about to list ourselves (PendingCheck/Complete).
-        auto stateItr = sellList.find(itemEntry);
-        if (stateItr != sellList.end() && stateItr->second.status != AhStatus::Idle)
-            continue;
-
-        uint32 bidPrice = minOutbid ? minOutbid : startbid;
-        bool canBuyout = buyout && buyout <= gearBudget;
-        bool canBid = bidPrice && bidPrice <= gearBudget;
-        if (!canBuyout && !canBid)
+        // minOutbid is the increment over the current bid, not a price.
+        uint32 const bidPrice = currentBid ? currentBid + minOutbid : startbid;
+        bool const canBuyout = buyout && buyout <= gearBudget;
+        if (!canBuyout && (!bidPrice || bidPrice > gearBudget))
             continue;
 
         ItemTemplate const* proto = sObjectMgr->GetItemTemplate(itemEntry);
-        if (!proto || proto->RequiredLevel > bot->GetLevel())
+        if (!proto || bot->CanUseItem(proto) != EQUIP_ERR_OK)
             continue;
 
-        uint8 dstSlot = botAI->FindEquipSlot(proto, NULL_SLOT, true);
-        if (dstSlot == NULL_SLOT || !buyList.count(dstSlot))
+        uint8 const itemSlot = botAI->FindEquipSlot(proto, NULL_SLOT, true);
+        if (GetFirstSlotOfPair(itemSlot) != GetFirstSlotOfPair(targetSlot))
             continue;
 
-        if (bot->CanUseItem(proto) != EQUIP_ERR_OK)
-            continue;
-
-        buyCandidates.push_back({auctionId, itemEntry, buyout, bidPrice, itemCount});
+        buyCandidates.push_back({auctionId, itemEntry, randomPropertyId, canBuyout ? buyout : bidPrice, canBuyout});
     }
 
     // Write-through to cache.
@@ -349,52 +355,52 @@ bool AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
             stateItr->second.changedAt = now;
         }
     }
-
-    return !buyCandidates.empty();
 }
 
-AhItem const* AhSearchResultAction::PickBestCandidate(std::vector<AhItem> const& buyCandidates)
+AhItem const* AhSearchResultAction::PickBestUpgrade(std::vector<AhItem> const& buyCandidates)
 {
     StatsWeightCalculator calculator(bot);
     calculator.SetItemSetBonus(false);
     calculator.SetOverflowPenalty(false);
 
-    AhItem const* bestCandidate = nullptr;
-    float bestScore = 0.0f;
-    uint32 evaluated = 0;
-
+    std::vector<std::pair<float, AhItem const*>> scored;
+    scored.reserve(buyCandidates.size());
     for (AhItem const& candidate : buyCandidates)
     {
-        // Evaluate only top 10 items sent.
-        if (++evaluated > 10)
-            break;
-
-        float score = calculator.CalculateItem(candidate.itemEntry);
-        if (score > bestScore)
-        {
-            bestScore = score;
-            bestCandidate = &candidate;
-        }
+        float const score = calculator.CalculateItem(candidate.itemEntry, candidate.randomPropertyId);
+        if (score > 0.0f)
+            scored.emplace_back(score, &candidate);
     }
 
-    return (bestCandidate && bestScore > 0.0f) ? bestCandidate : nullptr;
+    std::sort(scored.begin(), scored.end(),
+              [](auto const& left, auto const& right)
+              {
+                  if (left.first != right.first)
+                      return left.first > right.first;
+                  return left.second->price < right.second->price;
+              });
+
+    // The comparison with the equipped item is expensive, so check only the best candidates.
+    constexpr std::size_t maxUpgradeChecks = 5;
+    for (std::size_t i = 0; i < std::min(scored.size(), maxUpgradeChecks); ++i)
+    {
+        AhItem const* candidate = scored[i].second;
+        std::string const qualifier =
+            std::to_string(candidate->itemEntry) + "," + std::to_string(candidate->randomPropertyId);
+        ItemUsage const usage = AI_VALUE2(ItemUsage, "item upgrade", qualifier);
+        if (usage == ITEM_USAGE_EQUIP || usage == ITEM_USAGE_REPLACE)
+            return candidate;
+    }
+
+    return nullptr;
 }
 
-bool AhSearchResultAction::PostAuctionBid(AhItem const& candidate, ObjectGuid auctioneerGuid,
-                                          uint32 auctioneerFaction, uint32 gearBudget)
+bool AhSearchResultAction::PostAuctionBid(AhItem const& candidate, ObjectGuid auctioneerGuid, uint32 auctioneerFaction)
 {
-    if (auctioneerGuid.IsEmpty())
-        return false;
-
-    // Buyout if affordable, otherwise bid at the minimum outbid price.
-    uint32 price = (candidate.buyout && candidate.buyout <= gearBudget)
-        ? candidate.buyout
-        : candidate.bidPrice;
-
     WorldPacket bidPacket(CMSG_AUCTION_PLACE_BID);
     bidPacket << auctioneerGuid;
     bidPacket << candidate.auctionId;
-    bidPacket << price;
+    bidPacket << candidate.price;
 
     auto op = std::make_unique<AuctionPacketOperation>(
         bot->GetGUID(), auctioneerGuid, std::move(bidPacket));
@@ -403,13 +409,8 @@ bool AhSearchResultAction::PostAuctionBid(AhItem const& candidate, ObjectGuid au
 
     sBotAHUtil.InvalidateMarketSnapshot(candidate.itemEntry, auctioneerFaction);
 
-    ItemTemplate const* boughtProto = sObjectMgr->GetItemTemplate(candidate.itemEntry);
-    LOG_DEBUG("playerbots", "[AH Buy] Bot {} {} {} for {}",
-              bot->GetName(),
-              price == candidate.buyout ? "bought" : "bid on",
-              boughtProto ? boughtProto->Name1 : std::to_string(candidate.itemEntry),
-              price);
-
+    LOG_DEBUG("playerbots", "[AH Buy] Bot {} {} item {} for {}", bot->GetName(),
+              candidate.isBuyout ? "buys out" : "bids on", candidate.itemEntry, candidate.price);
     return true;
 }
 
@@ -420,85 +421,42 @@ bool AhSearchResultAction::Execute(Event event)
 
     WorldPacket p(event.getPacket());
     if (p.empty())
-    {
-        LOG_DEBUG("playerbots", "[AH Buy] Bot {} received empty AH packet", bot->GetName());
         return false;
-    }
-
-    LOG_DEBUG("playerbots", "[AH Buy] Bot {} received AH packet (opcode={}, size={})",
-              bot->GetName(), p.GetOpcode(), p.size());
 
     p.rpos(0);
 
-    // Resolve auctioneer once so ParseAuctionPacket + PostAuctionBid agree on
-    // which AH bucket we're dealing with.
-    GuidVector npcs = botAI->GetAiObjectContext()->GetValue<GuidVector>("nearest npcs")->Get();
+    GuidVector npcs = AI_VALUE(GuidVector, "nearest npcs");
     Creature* auctioneer = ai::npc::FindNpcByFlag(bot, UNIT_NPC_FLAG_AUCTIONEER, npcs);
-    ObjectGuid auctioneerGuid = auctioneer ? auctioneer->GetGUID() : ObjectGuid::Empty;
-    uint32 auctioneerFaction = auctioneer ? auctioneer->GetFaction() : 0;
-
-    uint32 gearBudget = AI_VALUE2(uint32, "free money for", uint32(NeedMoneyFor::gear));
-
-    // First lets parse the packet and add to cache and see if there is anything useful in the packet.
-    std::vector<AhItem> buyCandidates;
-    bool haveCandidates = ParseAuctionPacket(p, gearBudget, auctioneerFaction, buyCandidates);
-
-    auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
-    uint32 pendingSlot = 0xFF;
-    for (auto& kv : buyList)
-    {
-        if (kv.second.status == AhStatus::PendingCheck)
-        {
-            pendingSlot = kv.first;
-            break;
-        }
-    }
-
-    if (pendingSlot == 0xFF)
+    if (!auctioneer)
         return false;
 
-    if (!haveCandidates)
+    // Only one slot search runs at a time, so this response belongs to the pending slot.
+    auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
+    auto pendingItr = std::find_if(buyList.begin(), buyList.end(), [](auto const& slotState)
+                                   { return slotState.second.status == AhStatus::PendingCheck; });
+    uint8 const targetSlot = pendingItr != buyList.end() ? static_cast<uint8>(pendingItr->first) : NULL_SLOT;
+
+    uint32 const gearBudget = AI_VALUE2(uint32, "free money for", uint32(NeedMoneyFor::gear));
+    std::vector<AhItem> buyCandidates;
+    ParseAuctionPacket(p, gearBudget, auctioneer->GetFaction(), targetSlot, buyCandidates);
+
+    if (targetSlot == NULL_SLOT)
+        return false;
+
+    time_t const now = time(nullptr);
+    AhItemState& state = pendingItr->second;
+    AhItem const* best = PickBestUpgrade(buyCandidates);
+    if (!best || !PostAuctionBid(*best, auctioneer->GetGUID(), auctioneer->GetFaction()))
     {
-        time_t now = time(nullptr);
-        AhItemState& st = buyList[pendingSlot];
-        st.status = AhStatus::Cooldown;
-        st.auctionId = 0;
-        st.changedAt = now;
-        st.retryAfter = now + AH_BUY_SLOT_COOLDOWN_SECONDS;
+        state.StartCooldown(now, AH_BUY_SLOT_COOLDOWN_SECONDS);
         return true;
     }
 
-    AhItem const* best = nullptr;
-    bool bidPlaced = false;
-    if (gearBudget && haveCandidates)
-    {
-        best = PickBestCandidate(buyCandidates);
-        if (best)
-            bidPlaced = PostAuctionBid(*best, auctioneerGuid, auctioneerFaction, gearBudget);
-    }
-
-    time_t now = time(nullptr);
-    AhItemState& st = buyList[pendingSlot];
-    st.changedAt = now;
-
-    if (bidPlaced && best)
-    {
-        st.status = AhStatus::Watch;
-        st.auctionId = best->auctionId;
-        st.retryAfter = 0;
-    }
-    else
-    {
-        st.status = AhStatus::Cooldown;
-        st.auctionId = 0;
-        st.retryAfter = now + AH_BUY_SLOT_COOLDOWN_SECONDS;
-    }
-
-    LOG_DEBUG("playerbots", "[AH Buy] Bot {} slot {} => {} (budget={}, candidates={})",
-              bot->GetName(), pendingSlot, bidPlaced ? "bid placed" : "no bid",
-              gearBudget, buyCandidates.size());
-
-    return bidPlaced;
+    state.status = AhStatus::Watch;
+    state.auctionId = best->auctionId;
+    state.changedAt = now;
+    state.retryAfter = now + AH_RESPONSE_TIMEOUT_SECONDS;
+    return true;
 }
 
 bool AhCommandResultAction::Execute(Event event)
@@ -536,28 +494,22 @@ bool AhCommandResultAction::Execute(Event event)
         return false;
     }
 
-    constexpr uint32 AUCTION_PLACE_BID = 2;
-    if (action != AUCTION_PLACE_BID || errorCode == 0)
+    if (action != AUCTION_PLACE_BID)
+        return false;
+
+    for (auto& [slot, state] : AI_VALUE(AhListMap&, "ah buy list"))
     {
-        LOG_DEBUG("playerbots", "[AH Cmd] Bot {} auctionId={} action={} err={}",
-                  bot->GetName(), auctionId, action, errorCode);
+        // The core reports a failed bid with auction id 0, so match the unconfirmed bid instead.
+        if (state.status != AhStatus::Watch || !state.retryAfter)
+            continue;
+
+        if (errorCode == ERR_AUCTION_OK)
+            state.retryAfter = 0;
+        else
+            state.StartCooldown(now, AH_BUY_SLOT_COOLDOWN_SECONDS);
+
+        LOG_DEBUG("playerbots", "[AH Cmd] Bot {} bid for slot {} finished (err={})", bot->GetName(), slot, errorCode);
         return true;
-    }
-
-    auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
-    for (auto& kv : buyList)
-    {
-        if (kv.second.status == AhStatus::Watch && kv.second.auctionId == auctionId)
-        {
-            kv.second.status = AhStatus::Idle;
-            kv.second.auctionId = 0;
-            kv.second.changedAt = time(nullptr);
-            kv.second.retryAfter = 0;
-
-            LOG_DEBUG("playerbots", "[AH Cmd] Bot {} bid failed (err={}) for slot {} (auctionId={}); reset to Idle",
-                      bot->GetName(), errorCode, kv.first, auctionId);
-            return true;
-        }
     }
 
     return false;
@@ -596,8 +548,8 @@ bool AhBidderNotificationAction::Execute(Event event)
 
         if (bidder == bot->GetGUID())
         {
-            kv.second.status = AhStatus::Complete;
-            kv.second.changedAt = time(nullptr);
+            // The item comes by mail. Wait before the next search for this slot.
+            kv.second.StartCooldown(time(nullptr), AH_BUY_SLOT_COOLDOWN_SECONDS);
 
             LOG_DEBUG("playerbots", "[AH Bidder] Bot {} won auctionId={} slot={}",
                       bot->GetName(), auctionId, kv.first);

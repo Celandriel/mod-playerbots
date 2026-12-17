@@ -214,18 +214,16 @@ bool ShouldAHBuyValue::Calculate()
     if (!gearBudget)
         return false;
 
-    // Any Idle or expired-Cooldown slot counts as actionable. PendingCheck-only
-    // or cooldown-only states shouldn't trigger a city trip.
-    auto& buyList = AI_VALUE(AhListMap&, "ah buy list");
-    time_t now = time(nullptr);
-    for (auto const& kv : buyList)
-    {
-        if (kv.second.status == AhStatus::Idle)
-            return true;
-        else if (kv.second.status == AhStatus::Cooldown && now >= kv.second.retryAfter)
-            return true;
-    }
-    return false;
+    // Searches and bids in progress do not justify a city trip.
+    AhListMap const& buyList = AI_VALUE(AhListMap&, "ah buy list");
+    time_t const now = time(nullptr);
+    return std::any_of(buyList.begin(), buyList.end(),
+                       [now](auto const& slotState)
+                       {
+                           AhItemState const& state = slotState.second;
+                           return state.status == AhStatus::Idle ||
+                                  (state.status == AhStatus::Cooldown && !state.IsCoolingDown(now));
+                       });
 }
 
 bool CanTrainValue::Calculate()
