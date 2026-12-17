@@ -84,7 +84,7 @@ struct MarketSample
     uint32 avgUnit = 0;
     uint16 sampleCount = 0;      // number of listings aggregated in this sample
     uint16 _pad = 0;             // keeps sizeof() at 16 for packed serialization
-    uint32 observedAt = 0;       // epoch seconds; 0 = tombstoned by InvalidateMarketSnapshot
+    uint32 observedAt = 0;       // epoch seconds
 };
 static_assert(sizeof(MarketSample) == 16,
     "MarketSample must be 16 bytes — persisted as packed little-endian on disk.");
@@ -102,6 +102,7 @@ struct CachedPriceHistory
     uint8 head = 0;
     uint8 filled = 0;
     bool dirty = false;
+    bool stale = false;  // not saved to the database
 
     void Push(MarketSample const& s)
     {
@@ -110,16 +111,10 @@ struct CachedPriceHistory
         if (filled < kCapacity)
             ++filled;
         dirty = true;
+        stale = false;
     }
 
     [[nodiscard]] MarketSample const* Latest() const
-    {
-        if (!filled)
-            return nullptr;
-        return &samples[(head + kCapacity - 1) % kCapacity];
-    }
-
-    [[nodiscard]] MarketSample* Latest()
     {
         if (!filled)
             return nullptr;
@@ -383,7 +378,7 @@ public:
         if (itr == _prices.end())
             return std::nullopt;
         MarketSample const* latest = itr->second.Latest();
-        if (!latest || !IsFresh(latest->observedAt))
+        if (!latest || itr->second.stale || !IsFresh(latest->observedAt))
             return std::nullopt;
 
         PlayerbotAuctionMarketSnapshot snapshot;
@@ -413,22 +408,14 @@ public:
         _prices[key].Push(sample);  // Push also sets dirty=true
     }
 
-    // Marks the most-recent sample as stale so the next pricing pass re-queries.
-    // Called after a bot posts a new auction so its own listing is visible next
-    // lookup. Doesn't touch the buffer's history — just the freshness of the
-    // latest observation.
+    // Do not reset observedAt here: the startup cleanup deletes rows with an old sample time.
     void InvalidateMarketSnapshot(uint32 itemId, uint32 auctioneerFactionTemplate)
     {
         PlayerbotAuctionPriceKey key{itemId, ResolveAhFactionBucket(auctioneerFactionTemplate)};
         std::unique_lock<std::shared_mutex> guard(_mtx);
         auto itr = _prices.find(key);
-        if (itr == _prices.end())
-            return;
-        if (MarketSample* latest = itr->second.Latest())
-        {
-            latest->observedAt = 0;
-            itr->second.dirty = true;
-        }
+        if (itr != _prices.end())
+            itr->second.stale = true;
     }
 
     // Writes all dirty entries to DB in one batched REPLACE INTO, then clears
