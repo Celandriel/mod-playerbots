@@ -70,6 +70,7 @@ private:
 
 public:
     bool IsItemNeededForUsefullSpell(ItemTemplate const* proto, bool checkAllReagents = false);
+    uint32 GetMaterialReserve(ItemTemplate const* proto);
     /** True if this poison is the highest item level of its family (use-spell SpellFamilyFlags). */
     bool IsBestPoison(ItemTemplate const* proto);
 

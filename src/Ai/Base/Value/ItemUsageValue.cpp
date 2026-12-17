@@ -69,10 +69,10 @@ ItemUsage ItemUsageValue::Calculate()
 
         if (neededSkillItem)
         {
-            if (BotAuctionUtils::IsAuctionableReagent(proto))
+            if (sPlayerbotAIConfig.EnableAuctionHouseBotting && BotAuctionUtils::IsAuctionableReagent(proto))
             {
-                uint32 itemCount = bot->GetItemCount(proto->ItemId, true);
-                if (itemCount < sPlayerbotAIConfig.AuctionHouseMaterialStackSize)
+                uint32 const itemCount = bot->GetItemCount(proto->ItemId, true);
+                if (itemCount <= GetMaterialReserve(proto))
                     return itemCount ? ITEM_USAGE_KEEP : ITEM_USAGE_SKILL;
             }
             else
@@ -1131,6 +1131,17 @@ bool ItemUsageValue::SpellGivesSkillUp(uint32 spellId, Player* bot)
     }
 
     return false;
+}
+
+uint32 ItemUsageValue::GetMaterialReserve(ItemTemplate const* proto)
+{
+    if (!BotAuctionUtils::IsAuctionableReagent(proto))
+        return 0;
+
+    bool const isNeeded =
+        IsItemNeededForSkill(proto) || (proto->Class == ITEM_CLASS_TRADE_GOODS &&
+                                        IsItemNeededForUsefullSpell(proto, AI_VALUE(uint8, "bag space") > 50));
+    return isNeeded ? std::max<uint32>(1, sPlayerbotAIConfig.AuctionHouseMaterialStackSize) : 0;
 }
 
 bool ItemUsageValue::IsSpellReagentItem(ItemTemplate const* proto)
