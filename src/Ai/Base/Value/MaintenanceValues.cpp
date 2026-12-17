@@ -182,12 +182,15 @@ bool AhBuyListValue::IsSlotWeak(uint8 slot) const
     if (slot == EQUIPMENT_SLOT_BODY || slot == EQUIPMENT_SLOT_TABARD)
         return false;
 
+    if (slot == EQUIPMENT_SLOT_OFFHAND && bot->IsTwoHandUsed())
+        return false;
+
     Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, slot);
     if (!item)
         return true;
 
     //TODO: The criteria for what qualifies as a bad slot is not great atm.
-    return item->GetTemplate()->RequiredLevel < bot->GetLevel() - 2;
+    return item->GetTemplate()->RequiredLevel + 2 < bot->GetLevel();
 }
 
 AhListMap& AhBuyListValue::Get()

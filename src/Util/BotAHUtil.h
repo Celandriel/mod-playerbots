@@ -260,48 +260,105 @@ namespace BotAuctionUtils
         return urand(minStackCount, maxStackCount);
     }
 
-    inline void SendAhSearchForSlot(Player* bot, Creature* auctioneer, uint8 equipSlot)
+    inline void GetWeaponSlotFilter(Player* bot, uint8 equipSlot, uint32& inventoryType, uint32& itemClass)
     {
-        if (!bot || !auctioneer)
+        itemClass = ITEM_CLASS_WEAPON;
+
+        if (equipSlot == EQUIPMENT_SLOT_MAINHAND || (equipSlot == EQUIPMENT_SLOT_OFFHAND && bot->CanDualWield()))
             return;
 
-        // Map equipment slot to AH inventory type filter
-        uint32 inventoryType = 0;
-        switch (equipSlot)
-        {
-            case EQUIPMENT_SLOT_HEAD:      inventoryType = INVTYPE_HEAD; break;
-            case EQUIPMENT_SLOT_NECK:      inventoryType = INVTYPE_NECK; break;
-            case EQUIPMENT_SLOT_SHOULDERS: inventoryType = INVTYPE_SHOULDERS; break;
-            case EQUIPMENT_SLOT_CHEST:     inventoryType = INVTYPE_CHEST; break;
-            case EQUIPMENT_SLOT_WAIST:     inventoryType = INVTYPE_WAIST; break;
-            case EQUIPMENT_SLOT_LEGS:      inventoryType = INVTYPE_LEGS; break;
-            case EQUIPMENT_SLOT_FEET:      inventoryType = INVTYPE_FEET; break;
-            case EQUIPMENT_SLOT_WRISTS:    inventoryType = INVTYPE_WRISTS; break;
-            case EQUIPMENT_SLOT_HANDS:     inventoryType = INVTYPE_HANDS; break;
-            case EQUIPMENT_SLOT_FINGER1:
-            case EQUIPMENT_SLOT_FINGER2:   inventoryType = INVTYPE_FINGER; break;
-            case EQUIPMENT_SLOT_TRINKET1:
-            case EQUIPMENT_SLOT_TRINKET2:  inventoryType = INVTYPE_TRINKET; break;
-            case EQUIPMENT_SLOT_BACK:      inventoryType = INVTYPE_CLOAK; break;
-            case EQUIPMENT_SLOT_MAINHAND:
-            case EQUIPMENT_SLOT_OFFHAND:
-            case EQUIPMENT_SLOT_RANGED:    inventoryType = 0; break;
-            default: return;
-        }
-
-        // Armor class for armor slots, any for weapons/jewelry
-        uint32 itemClass = 0xFFFFFFFF;
-        uint32 itemSubClass = 0xFFFFFFFF;
-        if (inventoryType != 0 &&
-            equipSlot != EQUIPMENT_SLOT_FINGER1 &&
-            equipSlot != EQUIPMENT_SLOT_FINGER2 &&
-            equipSlot != EQUIPMENT_SLOT_TRINKET1 &&
-            equipSlot != EQUIPMENT_SLOT_TRINKET2 &&
-            equipSlot != EQUIPMENT_SLOT_NECK &&
-            equipSlot != EQUIPMENT_SLOT_BACK)
+        if (equipSlot == EQUIPMENT_SLOT_OFFHAND)
         {
             itemClass = ITEM_CLASS_ARMOR;
-            //TODO, filter items based on class/spec
+            inventoryType = bot->HasSkill(SKILL_SHIELD) ? INVTYPE_SHIELD : INVTYPE_HOLDABLE;
+            return;
+        }
+
+        switch (bot->getClass())
+        {
+            case CLASS_PALADIN:
+            case CLASS_DRUID:
+            case CLASS_SHAMAN:
+            case CLASS_DEATH_KNIGHT:
+                itemClass = ITEM_CLASS_ARMOR;
+                inventoryType = INVTYPE_RELIC;
+                break;
+            case CLASS_PRIEST:
+            case CLASS_MAGE:
+            case CLASS_WARLOCK:
+                inventoryType = INVTYPE_RANGEDRIGHT;
+                break;
+            default:
+                // INVTYPE_RANGED is only for bows. Guns and crossbows are INVTYPE_RANGEDRIGHT.
+                inventoryType = urand(0, 1) ? INVTYPE_RANGED : INVTYPE_RANGEDRIGHT;
+                break;
+        }
+    }
+
+    inline bool SendAhSearchForSlot(Player* bot, Creature* auctioneer, uint8 equipSlot)
+    {
+        if (!bot || !auctioneer)
+            return false;
+
+        constexpr uint32 anyFilter = 0xFFFFFFFF;
+        uint32 inventoryType = anyFilter;
+        uint32 itemClass = anyFilter;
+        uint32 const itemSubClass = anyFilter;
+        switch (equipSlot)
+        {
+            case EQUIPMENT_SLOT_HEAD:
+                inventoryType = INVTYPE_HEAD;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_SHOULDERS:
+                inventoryType = INVTYPE_SHOULDERS;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_CHEST:
+                inventoryType = INVTYPE_CHEST;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_WAIST:
+                inventoryType = INVTYPE_WAIST;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_LEGS:
+                inventoryType = INVTYPE_LEGS;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_FEET:
+                inventoryType = INVTYPE_FEET;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_WRISTS:
+                inventoryType = INVTYPE_WRISTS;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_HANDS:
+                inventoryType = INVTYPE_HANDS;
+                itemClass = ITEM_CLASS_ARMOR;
+                break;
+            case EQUIPMENT_SLOT_NECK:
+                inventoryType = INVTYPE_NECK;
+                break;
+            case EQUIPMENT_SLOT_FINGER1:
+            case EQUIPMENT_SLOT_FINGER2:
+                inventoryType = INVTYPE_FINGER;
+                break;
+            case EQUIPMENT_SLOT_TRINKET1:
+            case EQUIPMENT_SLOT_TRINKET2:
+                inventoryType = INVTYPE_TRINKET;
+                break;
+            case EQUIPMENT_SLOT_BACK:
+                inventoryType = INVTYPE_CLOAK;
+                break;
+            case EQUIPMENT_SLOT_MAINHAND:
+            case EQUIPMENT_SLOT_OFFHAND:
+            case EQUIPMENT_SLOT_RANGED:
+                GetWeaponSlotFilter(bot, equipSlot, inventoryType, itemClass);
+                break;
+            default:
+                return false;
         }
 
         uint8 levelMin = bot->GetLevel() > 5 ? bot->GetLevel() - 5 : 1;
@@ -328,10 +385,12 @@ namespace BotAuctionUtils
 
         auto opPacket = std::make_unique<AuctionPacketOperation>(
             bot->GetGUID(), auctioneer->GetGUID(), std::move(packet));
-        PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(opPacket));
+        if (!PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(opPacket)))
+            return false;
 
         LOG_DEBUG("playerbots", "[AH] Bot {} sent AH search for slot {} (invType={}, level={}-{})",
                   bot->GetName(), equipSlot, inventoryType, levelMin, levelMax);
+        return true;
     }
 }
 
