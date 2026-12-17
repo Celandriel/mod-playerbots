@@ -823,7 +823,6 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
 
     if (bot->IsInFlight())
         return false;
-    //Get new target if we dont have one.
     if (data.currentTaskLocation == WorldPosition())
     {
         if (data.taskList.empty())
@@ -845,13 +844,10 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
     if (!HasReachedTask(data))
         return MoveFarTo(data.currentTaskLocation);
 
-    // stillWorking runs until task state returns false indicating its done doing what it had to do.
     bool stillWorking = true;
     switch (data.currentTaskKind)
     {
         case NewRpgInfo::CityTaskType::Visit:
-            // Empty handler: arriving at the location is the
-            // whole job. Fall through to promote next.
             stillWorking = false;
             break;
         case NewRpgInfo::CityTaskType::Auctioneer:
@@ -872,7 +868,6 @@ bool NewRpgGoCityAction::Execute(Event /*event*/)
         case NewRpgInfo::CityTaskType::Innkeeper:
             stillWorking = ExecuteInnkeeperTask(data);
             break;
-        // Handle all other cases.
         default:
             stillWorking = false;
             break;
@@ -991,27 +986,21 @@ bool NewRpgGoCityAction::ExecuteVendorTask(NewRpgInfo::GoCity& data)
 
 bool NewRpgGoCityAction::ExecuteRepairTask(NewRpgInfo::GoCity& data)
 {
-    // RepairAllAction self-resolves an in-range repairer.
     return RetryIfNotDone(data, botAI->DoSpecificAction("repair", Event(), true));
 }
 
 bool NewRpgGoCityAction::ExecuteTrainerTask(NewRpgInfo::GoCity& data)
 {
-    // TrainerAction self-resolves a valid (own-class) nearby trainer and learns
-    // directly onto the bot, so no caller-side selection is needed.
     return RetryIfNotDone(data, botAI->DoSpecificAction("trainer", Event(), true));
 }
 
 bool NewRpgGoCityAction::ExecuteInnkeeperTask(NewRpgInfo::GoCity& data)
 {
-    // SetHomeAction ("home") self-resolves the nearest interactable innkeeper and
-    // binds the hearth, so we route through it instead of a raw SendBindPoint.
     return RetryIfNotDone(data, botAI->DoSpecificAction("home", Event(), true));
 }
 
 bool NewRpgGoCityAction::RetryIfNotDone(NewRpgInfo::GoCity& data, bool actionRan)
 {
-    // stillWorking semantics: true => keep this task; false => promote the next.
     if (actionRan)
     {
         data.currentTaskAttempts = 0;

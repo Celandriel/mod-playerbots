@@ -55,7 +55,6 @@ uint32 AhSellListValue::ComputeBagFingerprint()
     uint32 hash = 0;
     uint32 slot = 1;
 
-    // Default backpack
     for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
     {
         if (Item* item = bot->GetItemByPos(INVENTORY_SLOT_BAG_0, i))
@@ -63,7 +62,6 @@ uint32 AhSellListValue::ComputeBagFingerprint()
         ++slot;
     }
 
-    // Extra bags
     for (uint8 bag = INVENTORY_SLOT_BAG_START; bag < INVENTORY_SLOT_BAG_END; ++bag)
     {
         Bag const* pBag = dynamic_cast<Bag const*>(bot->GetItemByPos(INVENTORY_SLOT_BAG_0, bag));
@@ -104,7 +102,6 @@ void AhSellListValue::CheckInventory()
         return;
     _lastFingerprint = fingerprint;
 
-    // Collect currently sellable entries.
     std::unordered_set<uint32> newItemEntries;
     for (uint8 i = INVENTORY_SLOT_ITEM_START; i < INVENTORY_SLOT_ITEM_END; ++i)
     {
@@ -127,7 +124,6 @@ void AhSellListValue::CheckInventory()
         }
     }
 
-    // Remove entries that no longer match inventory.
     for (auto it = _data.begin(); it != _data.end(); )
     {
         if (newItemEntries.count(it->first))
@@ -163,7 +159,7 @@ bool AhBuyListValue::IsSlotWeak(uint8 slot) const
     if (!item)
         return true;
 
-    //TODO: The criteria for what qualifies as a bad slot is not great atm.
+    // TODO: Improve the criteria for a weak slot.
     return item->GetTemplate()->RequiredLevel + 2 < bot->GetLevel();
 }
 
@@ -186,7 +182,6 @@ void AhBuyListValue::CheckEquipment()
         return;
     _lastReconcileMs = nowMs;
 
-    // Drop slots that are no longer weak.
     for (auto it = _data.begin(); it != _data.end(); )
     {
         if (IsSlotWeak(static_cast<uint8>(it->first)))

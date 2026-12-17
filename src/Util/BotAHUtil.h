@@ -75,16 +75,14 @@ struct PlayerbotAuctionPriceKeyHash
     }
 };
 
-// One observation of the AH market for a given (item, faction), captured per
-// CMSG_AUCTION_LIST_ITEMS response. Aggregates across all listings in that
-// single query — not a single listing.
+// One sample for each search response. It combines all listings of the item.
 struct MarketSample
 {
     uint32 minUnit = 0;
     uint32 avgUnit = 0;
-    uint16 sampleCount = 0;      // number of listings aggregated in this sample
-    uint16 _pad = 0;             // keeps sizeof() at 16 for packed serialization
-    uint32 observedAt = 0;       // epoch seconds
+    uint16 sampleCount = 0;
+    uint16 _pad = 0;        // keeps the size at 16 bytes for the database
+    uint32 observedAt = 0;  // epoch seconds
 };
 static_assert(sizeof(MarketSample) == 16,
     "MarketSample must be 16 bytes — persisted as packed little-endian on disk.");
@@ -92,9 +90,7 @@ static_assert(ACORE_ENDIAN == ACORE_LITTLEENDIAN,
     "MarketSample blob is packed in host byte order; only little-endian targets are supported. "
     "Switch to explicit LE byte-by-byte packing in PackHistory/UnpackHistory if porting.");
 
-// Rolling buffer of up to 100 MarketSamples per (item, faction). Newest sample
-// sits at `(head - 1 + kCapacity) % kCapacity`. `dirty` means there are
-// unpersisted in-memory changes — cleared by FlushDirty().
+// Ring buffer. The newest sample is the one before head.
 struct CachedPriceHistory
 {
     static constexpr size_t kCapacity = 100;
@@ -122,54 +118,13 @@ struct CachedPriceHistory
     }
 };
 
-// ---------------------------------------------------------------------------
-// BotAHUtil — AH policy + price-history singleton.
-//
-// Owns two pieces of state (shared_mutex, reads dominate):
-//   - _policies: (DB: playerbots_auction_item_policy) per-item posting knobs
-//   - _prices:   (DB: playerbots_auction_price_cache) ring buffer of up to
-//                kCapacity (=100) MarketSamples per (item, faction_bucket).
-//
-// Write cadence:
-//   StoreMarketSnapshot pushes into memory + marks dirty; no DB I/O.
-//   FlushDirty() is called periodically from PlayerbotsWorldScript::OnUpdate
-//   (every ~15 min) and once on shutdown. Writes are a single batched
-//   multi-row REPLACE INTO (chunked at 200 rows to stay under packet limits).
-//
-// ---------------------------------------------------------------------------
-// TODO — evolving the pricing brain beyond MVP:
-//
-// 1. Use the history buffer for aggregates (currently only the latest sample
-//    is consulted in GetMarketSnapshot / GetAuctionPrice). Candidate derivations:
-//      - short-window "current market": avg of last 3-5 snapshots
-//      - long-window "reference price": EWMA with α ≈ 0.01 for manipulation
-//        resistance — shifts ~half over ~70 snapshots (≈12 h at 10-min TTL)
-//
-// 2. Manipulation-resistant pricing logic:
-//      - Sell:  unitPrice = blend(template, referencePrice, weight)
-//               (anchor-based, not spot-based)
-//      - Buy:   reject candidates with  buyout > 2.0 × referencePrice
-//               flag bargains where    buyout < 0.3 × referencePrice
-//      - Within-snapshot: use MEDIAN of listings not MEAN (outlier resistance)
-//
-// 3. Shift detection for legitimate market moves:
-//      - compare "last N" slice avg vs "older N" slice avg
-//      - sustained divergence promotes candidate to new normal
-//      - single-snapshot divergence treated as noise / manipulation
-//
-// 4. Ops:
-//      - admin command to flush referencePrice for real-world shifts
-//      - metric: |current - reference| / reference logged as volatility signal
-// ---------------------------------------------------------------------------
-
 namespace BotAuctionUtils
 {
-    // Three-valued result for the cache-driven pricing path.
     enum class AuctionPriceStatus : uint8
     {
-        NoData,        // cache miss or stale — caller must query + defer
-        TemplateOnly,  // queried but no listings — use template-only price
-        Blended,       // queried with samples — blended template/market price
+        NoData,        // the caller must search first
+        TemplateOnly,  // the search found no listings
+        Blended,
     };
 
     inline uint32 RoundAuctionPrice(double price)
@@ -241,7 +196,6 @@ namespace BotAuctionUtils
         if (!itemCount)
             return 0;
 
-        // Gear always lists one at a time — stack size doesn't apply.
         if (!IsAuctionableReagent(item->GetTemplate()))
             return 1;
 
@@ -378,7 +332,7 @@ namespace BotAuctionUtils
 
         packet << uint8(0);                        // getAll = false
 
-        // Sort: rarity descending (best quality first), then level descending (highest ilvl first)
+        // Best rarity first, then highest required level.
         packet << uint8(2);
         packet << uint8(AUCTION_SORT_RARITY) << uint8(1);
         packet << uint8(AUCTION_SORT_MINLEVEL) << uint8(1);
@@ -394,6 +348,8 @@ namespace BotAuctionUtils
     }
 }
 
+// The price history stays in memory. FlushDirty saves it every 15 minutes and at shutdown.
+// TODO: Use the full price history, not only the latest sample.
 class BotAHUtil
 {
 public:
@@ -418,13 +374,7 @@ public:
         return MakeDefaultPolicy();
     }
 
-    // Returns a snapshot iff the cache's latest sample is fresh. nullopt covers
-    // miss, stale, and explicitly-invalidated. A present value with HasData()
-    // false is a tombstone (queried, no listings — caller uses template price).
-    //
-    // NOTE (MVP): derived from the most recent sample only. The full history
-    // buffer is persisted but not yet consulted here — see TODO for reference
-    // price / shift detection.
+    // nullopt: there is no fresh sample. A snapshot without data: the search found no listings.
     [[nodiscard]] std::optional<PlayerbotAuctionMarketSnapshot> GetMarketSnapshot(
         uint32 itemId, uint32 auctioneerFactionTemplate) const
     {
@@ -447,10 +397,7 @@ public:
         return snapshot;
     }
 
-    // Pushes one market observation into the in-memory ring buffer and marks
-    // the entry dirty for the next FlushDirty(). NO DB write — flushing is
-    // batched via the periodic hook / shutdown handler.
-    // `snapshot.sampleCount == 0` pushes a tombstone (queried, no listings).
+    // A sampleCount of 0 records that the search found no listings.
     void StoreMarketSnapshot(uint32 itemId, uint32 auctioneerFactionTemplate,
         PlayerbotAuctionMarketSnapshot const& snapshot)
     {
@@ -464,7 +411,7 @@ public:
         sample.observedAt = uint32(time(nullptr));
 
         std::unique_lock<std::shared_mutex> guard(_mtx);
-        _prices[key].Push(sample);  // Push also sets dirty=true
+        _prices[key].Push(sample);
     }
 
     // Do not reset observedAt here: the startup cleanup deletes rows with an old sample time.
@@ -477,9 +424,6 @@ public:
             itr->second.stale = true;
     }
 
-    // Writes all dirty entries to DB in one batched REPLACE INTO, then clears
-    // the dirty flags. Called periodically (~every 15 min) from the world
-    // thread and once on shutdown.
     void FlushDirty()
     {
         struct PendingFlush
@@ -509,9 +453,7 @@ public:
         if (pending.empty())
             return;
 
-        // Single multi-row REPLACE INTO. Size check: each row is at most
-        // ~3270 chars (3200 hex + scaffolding). 200 rows ≈ 650 KB — comfortably
-        // under default max_allowed_packet (4+ MB), but chunk to stay safe.
+        // A row has about 3300 characters, so 200 rows stay below the default max_allowed_packet.
         static constexpr size_t kBatchRows = 200;
         for (size_t start = 0; start < pending.size(); start += kBatchRows)
         {
@@ -563,7 +505,6 @@ public:
 
         if (!snapshot->HasData())
         {
-            // Fresh tombstone — queried and found no listings. Use template.
             outUnitPrice = templatePrice;
             return BotAuctionUtils::AuctionPriceStatus::TemplateOnly;
         }
@@ -571,8 +512,7 @@ public:
         if (outSnapshot)
             *outSnapshot = *snapshot;
 
-        // Blend min and mean — min alone races bots to the floor, mean alone
-        // ignores it.
+        // The minimum alone makes bots undercut each other without end.
         uint32 marketUnitPrice = (snapshot->minUnitBuyout + snapshot->avgUnitBuyout) / 2;
         PlayerbotAuctionItemPolicy const policy = GetPolicy(proto->ItemId);
         uint32 marketWeight = std::min<uint32>(100, policy.marketPriceWeightPct);
@@ -590,9 +530,7 @@ private:
         return uint32(time(nullptr)) - observedAt < ttl;
     }
 
-    // Pack samples in chronological order (oldest → newest) as uppercase hex.
-    // MVP uses host byte order (x86 / x86_64 → little-endian). If we ever move
-    // to a mixed-endian deployment, swap this to explicit LE packing.
+    // The samples go from oldest to newest, as hex in host byte order.
     [[nodiscard]] static std::string PackHistory(CachedPriceHistory const& h)
     {
         static constexpr char const HEX[] = "0123456789ABCDEF";
@@ -634,7 +572,7 @@ private:
                 {
                     out.filled = 0;
                     out.head = 0;
-                    return;  // corrupt row — drop the history, don't half-load
+                    return;
                 }
                 raw[b] = uint8((hi << 4) | lo);
             }
@@ -644,9 +582,6 @@ private:
         out.dirty = false;
     }
 
-    // Resolves an auctioneer's raw faction-template id into the 3-value AH
-    // bucket (Alliance=2, Horde=6, Neutral=7). Two-side-interaction collapses
-    // to Neutral and matches how AuctionHouseMgr chooses the AuctionHouseObject.
     [[nodiscard]] static uint8 ResolveAhFactionBucket(uint32 auctioneerFactionTemplate)
     {
         AuctionHouseEntry const* entry =
@@ -734,8 +669,6 @@ private:
             return;
         }
 
-        // Startup prune: drop rows not touched in the last 7 days. Old history
-        // biases pricing toward obsolete markets and inflates the load query.
         static constexpr uint32 kPruneAgeSeconds = 7 * 24 * 60 * 60;
         PlayerbotsDatabase.Execute(
             "DELETE FROM playerbots_auction_price_cache WHERE updated_at < UNIX_TIMESTAMP() - {}",

@@ -92,14 +92,14 @@ struct NewRpgInfo
     // RPG_GO_CITY
     enum class CityTaskType : uint8
     {
-        Visit, //Initial state to get to a city.
+        Visit,
         Auctioneer,
         Mailbox,
-        Vendor,       // sell junk at a general goods / vendor NPC
-        RepairVendor, // repair gear at a repair-capable NPC
-        Trainer,      // learn available spells from a class trainer
-        Innkeeper,    // set hearthstone home at an innkeeper
-        // TODO: profession trainers (direct entry lookup), banker, etc...
+        Vendor,
+        RepairVendor,
+        Trainer,
+        Innkeeper,
+        // TODO: Add profession trainers and bankers.
     };
 
     struct CityTask

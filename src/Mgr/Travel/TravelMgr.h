@@ -850,18 +850,15 @@ public:
     {
         WorldLocation loc;
         uint32 entry;
-        uint32 zoneId{0};  // resolved at cache-build time so callers never area-lookup on a map thread
+        uint32 zoneId{0};  // cached, because an area lookup can load the map on a map thread
     };
 
-    // Common, city-bound service NPCs the RPG GoCity sequencer can visit.
-    // Profession trainers are deliberately excluded — they need a direct,
-    // per-profession entry lookup rather than a random pick.
     enum class CityServiceType : uint8
     {
-        Vendor,        // UNIT_NPC_FLAG_VENDOR
-        Repair,        // UNIT_NPC_FLAG_REPAIR
-        ClassTrainer,  // UNIT_NPC_FLAG_TRAINER with Trainer::Type::Class
-        Innkeeper      // UNIT_NPC_FLAG_INNKEEPER
+        Vendor,
+        Repair,
+        ClassTrainer,
+        Innkeeper
     };
 
     struct FlightMasterInfo
@@ -903,8 +900,6 @@ public:
     // Cities on the bot's map are checked first.
     // outZone comes from cached data, because an area lookup can load the map on a map thread.
     bool SelectCityDestination(Player* bot, WorldPosition& outPos, uint32& outZone);
-    // Pick a random service NPC of the requested type within a city zone for the
-    // bot's team. Random (not nearest) so repeated trips feel less robotic.
     bool SelectCityServiceInZone(Player* bot, uint32 zoneId, CityServiceType service, NpcLocation& out);
     // Capitals on the map of cityZone are checked first.
     bool SelectCityServiceInAnyCapital(Player* bot, uint32 cityZone, CityServiceType service, NpcLocation& out);
@@ -1035,8 +1030,7 @@ private:
     std::unordered_map<uint16, std::unordered_map<uint32, std::vector<NpcLocation>>> hordeAuctioneerCache;
     std::unordered_map<uint16, std::unordered_map<uint32, std::vector<NpcLocation>>> allianceAuctioneerCache;
     std::unordered_map<uint32, WorldLocation> bankerEntryToLocation;
-    // Common city service NPCs (vendor/repair/class-trainer/innkeeper), keyed by
-    // city zone id, split by faction. Only spawns inside capital zones are cached.
+    // Key: zone ID. Only capitals are cached.
     struct CityServiceLocations
     {
         std::vector<NpcLocation> vendor;

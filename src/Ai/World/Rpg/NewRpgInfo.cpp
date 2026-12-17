@@ -19,9 +19,6 @@ void NewRpgInfo::ChangeToGoCity(std::vector<CityTask> taskList)
     Reset();
     GoCity goCity;
     goCity.taskList = std::move(taskList);
-    // current* fields stay default-constructed; NewRpgGoCityAction's
-    // dispatcher promotes the first task on its first tick and again
-    // each time the active handler signals done.
     data = std::move(goCity);
 }
 

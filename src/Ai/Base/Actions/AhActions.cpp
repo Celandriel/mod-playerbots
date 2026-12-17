@@ -98,8 +98,7 @@ bool AhSellAction::PostAuctionSell(Item* item, ItemTemplate const* proto, Object
     if (!PlayerbotWorldThreadProcessor::instance().QueueOperation(std::move(op)))
         return false;
 
-    // Invalidate cache so the next pricing pass re-queries and includes this
-    // freshly posted listing.
+    // The next price check must include this new listing.
     sBotAHUtil.InvalidateMarketSnapshot(proto->ItemId, auctioneerFaction);
     return true;
 }
@@ -294,7 +293,6 @@ void AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
     auto& sellList = AI_VALUE(AhListMap&, "ah sell list");
     buyCandidates.reserve(std::min<uint32>(count, MAX_AUCTIONS_PER_PAGE));
 
-    // Per-item aggregation for cache write-through.
     struct Aggregate { uint32 minUnit = 0; uint64 totalUnit = 0; uint32 sampleCount = 0; };
     std::unordered_map<uint32, Aggregate> perItem;
 
@@ -303,7 +301,6 @@ void AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
         uint32 auctionId, itemEntry;
         p >> auctionId >> itemEntry;
 
-        // Skip enchant data (MAX_INSPECTED_ENCHANTMENT_SLOT * 3 uint32s)
         for (uint8 j = 0; j < MAX_INSPECTED_ENCHANTMENT_SLOT; ++j)
         {
             uint32 enchantId, enchantDuration, enchantCharges;
@@ -354,7 +351,6 @@ void AhSearchResultAction::ParseAuctionPacket(WorldPacket& p, uint32 gearBudget,
         buyCandidates.push_back({auctionId, itemEntry, randomPropertyId, canBuyout ? buyout : bidPrice, canBuyout});
     }
 
-    // Write-through to cache.
     time_t now = time(nullptr);
     for (auto const& keyValue : perItem)
     {
@@ -532,17 +528,6 @@ bool AhCommandResultAction::Execute(Event event)
     return false;
 }
 
-// ============================================================================
-// AhBidderNotificationAction — SMSG_AUCTION_BIDDER_NOTIFICATION
-// ============================================================================
-// Packet layout (AuctionHouseHandler.cpp:88):
-//   uint32 location       (AH faction bucket)
-//   uint32 auctionId
-//   ObjectGuid bidder     (new top bidder; == bot on win, != bot on outbid)
-//   uint32 bidSum
-//   uint32 diff           (0 on win, non-zero on outbid — we use bidder GUID instead)
-//   uint32 item_template
-
 bool AhBidderNotificationAction::Execute(Event event)
 {
     if (!sPlayerbotAIConfig.EnableAuctionHouseBotting)
@@ -563,6 +548,7 @@ bool AhBidderNotificationAction::Execute(Event event)
         if (kv.second.status != AhStatus::Watch || kv.second.auctionId != auctionId)
             continue;
 
+        // The core names the new top bidder, and this is the bot itself after a win.
         if (bidder == bot->GetGUID())
         {
             // The item comes by mail. Wait before the next search for this slot.

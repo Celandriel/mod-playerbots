@@ -568,8 +568,6 @@ public:
         PlayerbotWorldThreadProcessor::instance().Update(diff);
         sRandomPlayerbotMgr.UpdateAI(diff);  // World thread only
 
-        // Batch-flush dirty auction-price history to DB every ~15 min. Writes
-        // are otherwise accumulated in-memory to avoid per-message DB traffic.
         _auctionFlushAccumulatorMs += diff;
         if (_auctionFlushAccumulatorMs >= kAuctionFlushIntervalMs)
         {
@@ -585,8 +583,6 @@ public:
         sRandomPlayerbotMgr.LogoutAllBots();
         PlayerbotHolder::ClearPendingLogins();
 
-        // Final flush before process exit so the last ~15 min of market
-        // observations aren't lost.
         sBotAHUtil.FlushDirty();
     }
 

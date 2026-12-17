@@ -1037,7 +1037,7 @@ bool NewRpgBaseAction::RandomChangeStatus(std::vector<NewRpgStatus> candidateSta
             if (!BuildCityTasks(taskList))
                 return false;
 
-            //if the only task is visiting a city, make sure we arent already in one.
+            // The visit is always the first task, so one task means that the bot needs no service.
             if (taskList.size() <= 1)
             {
                 if (AreaTableEntry const* zone = sAreaTableStore.LookupEntry(bot->GetZoneId()))
@@ -1114,9 +1114,6 @@ bool NewRpgBaseAction::CheckRpgStatusAvailable(NewRpgStatus status)
                     return false;
             }
 
-            // AH is the rarest service: if reachable it alone justifies a trip.
-            // Otherwise (and for repair/sell/train/hearth needs) any reachable
-            // city works, since those services are resolved once the bot arrives.
             if (AI_VALUE(bool, "should ah sell") || AI_VALUE(bool, "should ah buy"))
             {
                 WorldPosition pos;
@@ -1212,21 +1209,14 @@ bool NewRpgBaseAction::BuildCityTasks(std::vector<NewRpgInfo::CityTask>& outTask
 {
     outTaskList.clear();
 
-    // 1. Gather the bot's maintenance needs up front. The bot decides what it
-    //    needs first, then we resolve where to go to satisfy those needs.
     bool const needAh     = AI_VALUE(bool, "should ah sell") || AI_VALUE(bool, "should ah buy");
     bool const needRepair = AI_VALUE(bool, "should repair") && AI_VALUE(bool, "can repair");
     bool const needVendor = AI_VALUE(bool, "should sell") && AI_VALUE(bool, "can sell");
     bool const needTrain  = AI_VALUE(bool, "can train") && AI_VALUE(uint32, "train cost") > 0;
     bool const needInn    = AI_VALUE(bool, "should home bind");
 
-    // 2. Pick the destination city ("pyramid" selection). Auctioneers are the
-    //    rarest service, so when the bot needs the AH the auctioneer dictates
-    //    which city we travel to and everything else is resolved within it.
-    //    Otherwise fall back to a weighted city pick.
-    //    The destination zone is resolved from cached data (auctioneer/banker),
-    //    never via a runtime area lookup — that would create/load the target map
-    //    on a map thread and can deadlock the server.
+    // Auctioneers are the rarest service, so the auctioneer sets the city.
+    // cityZone comes from cached data, because an area lookup can load the map on a map thread.
     WorldPosition cityPosition;
     uint32 cityZone = 0;
     if (needAh)
@@ -1264,10 +1254,6 @@ bool NewRpgBaseAction::BuildCityTasks(std::vector<NewRpgInfo::CityTask>& outTask
         outTaskList.push_back(std::move(task));
     }
 
-    // 3. Resolve the remaining (common) services inside the destination city.
-    //    Vendors/repairers/innkeepers/class trainers are plentiful, so a random
-    //    pick keeps repeated trips from feeling robotic. Each is best-effort:
-    //    if the city has no such NPC for the bot's team the task is skipped.
     if (cityZone)
     {
         AppendCityServiceTask(outTaskList, cityZone, needVendor, NewRpgInfo::CityTaskType::Vendor,
@@ -1280,7 +1266,6 @@ bool NewRpgBaseAction::BuildCityTasks(std::vector<NewRpgInfo::CityTask>& outTask
                               TravelMgr::CityServiceType::Innkeeper);
     }
 
-    // 4. Lead with a Visit task so the bot travels into the city before working.
     NewRpgInfo::CityTask visit;
     visit.kind = NewRpgInfo::CityTaskType::Visit;
     visit.location = cityPosition;
@@ -1296,8 +1281,7 @@ void NewRpgBaseAction::AppendCityServiceTask(std::vector<NewRpgInfo::CityTask>& 
     if (!needed)
         return;
 
-    // Prefer the destination zone; if it can't satisfy this need (e.g. a neutral
-    // auction town with no such service), direct the bot to a faction capital that can.
+    // A neutral auction town does not have all services.
     TravelMgr::NpcLocation npcLoc;
     if (!sTravelMgr.SelectCityServiceInZone(bot, cityZone, service, npcLoc) &&
         !sTravelMgr.SelectCityServiceInAnyCapital(bot, cityZone, service, npcLoc))

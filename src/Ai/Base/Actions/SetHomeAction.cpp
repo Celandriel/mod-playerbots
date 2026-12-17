@@ -16,9 +16,7 @@ bool SetHomeAction::Execute(Event /*event*/)
     ObjectGuid selection = bot->GetTarget();
     bool isRpgAction = AI_VALUE(GuidPosition, "rpg target") == selection;
 
-    // Prefer an explicitly targeted innkeeper (master command / legacy rpg target).
-    // Autonomous NewRpg bots have neither, so they fall through to the self-resolve
-    // scan below instead of bailing out.
+    // A bot without a master can have no target here. The scan below then finds an innkeeper.
     if (!isRpgAction && master)
         selection = master->GetTarget();
 

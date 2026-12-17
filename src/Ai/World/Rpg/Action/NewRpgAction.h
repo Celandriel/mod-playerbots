@@ -137,8 +137,8 @@ private:
     bool ExecuteRepairTask(NewRpgInfo::GoCity& data);
     bool ExecuteTrainerTask(NewRpgInfo::GoCity& data);
     bool ExecuteInnkeeperTask(NewRpgInfo::GoCity& data);
-    // Keep a failed one-shot service task active for a few ticks (bounded) instead
-    // of dropping it, so a transient not-in-range failure can recover.
+    // The bot can be out of range at first, so a failed task gets more attempts.
+    // Returns false when the task is done or has no attempts left.
     bool RetryIfNotDone(NewRpgInfo::GoCity& data, bool actionRan);
     bool HasReachedTask(NewRpgInfo::GoCity const& data);
 };

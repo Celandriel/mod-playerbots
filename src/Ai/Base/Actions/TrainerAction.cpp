@@ -90,14 +90,9 @@ bool TrainerAction::CanTeachBot(Trainer::Trainer const* trainer)
 
 Unit* TrainerAction::GetTarget()
 {
-    // With a master, the master targets the trainer.
     if (Player* master = GetMaster())
         return master->GetSelectedUnit();
 
-    // Master-less (autonomous) bot: honor an already-selected valid trainer,
-    // otherwise self-resolve the nearest interactable trainer that can actually
-    // teach this bot. This keeps target resolution inside the action so callers
-    // (e.g. the NewRpg GoCity sequencer) need not pre-select an NPC.
     // Skip trainers with nothing to teach, so a nearby profession trainer does not hide the class trainer.
     if (Unit* selected = bot->GetSelectedUnit())
         if (Creature* creature = selected->ToCreature())

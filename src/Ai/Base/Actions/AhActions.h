@@ -24,21 +24,20 @@ class PlayerbotAI;
 
 struct ItemTemplate;
 
-// Per-item/slot state in the sell/buy action loop.
 enum class AhStatus : uint8
 {
     Idle,
     PendingCheck,  // a search is in flight
     Watch,         // sell: a post is in flight; buy: a bid is in flight or active
     Complete,      // sell: the price is known, ready to post
-    Cooldown,      // no action before retryAfter
+    Cooldown,
 };
 
 struct AhItemState
 {
     AhStatus status = AhStatus::Idle;
     time_t changedAt = 0;
-    time_t retryAfter = 0;  // Cooldown: end of the cooldown. Buy-side Watch: response deadline, 0 = bid confirmed.
+    time_t retryAfter = 0;  // For a bid in Watch: response deadline, 0 after the core confirms the bid.
     uint32 auctionId = 0;
 
     void StartCooldown(time_t now, time_t duration)
@@ -52,10 +51,10 @@ struct AhItemState
     [[nodiscard]] bool IsCoolingDown(time_t now) const { return status == AhStatus::Cooldown && now < retryAfter; }
 };
 
-constexpr time_t AH_RESPONSE_TIMEOUT_SECONDS = 3;          // longest wait for a search, post or bid response
-constexpr time_t AH_LOST_SEARCH_BACKOFF_SECONDS = MINUTE;  // buy slot, after a lost search response
-constexpr time_t AH_SELL_COOLDOWN_SECONDS = HOUR;          // sell item, after a rejected post or a failed sell roll
-constexpr time_t AH_BUY_SLOT_COOLDOWN_SECONDS = HOUR;      // buy slot, after a purchase or a fruitless search
+constexpr time_t AH_RESPONSE_TIMEOUT_SECONDS = 3;
+constexpr time_t AH_LOST_SEARCH_BACKOFF_SECONDS = MINUTE;
+constexpr time_t AH_SELL_COOLDOWN_SECONDS = HOUR;
+constexpr time_t AH_BUY_SLOT_COOLDOWN_SECONDS = HOUR;
 
 struct AhItem
 {

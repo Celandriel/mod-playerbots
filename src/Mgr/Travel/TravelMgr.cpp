@@ -4716,8 +4716,6 @@ bool TravelMgr::SelectCityServiceInZone(Player* bot, uint32 zoneId, CityServiceT
             break;
         case CityServiceType::ClassTrainer:
         {
-            // Class trainers are bucketed by the class they teach; pick the bot's
-            // own-class trainer (empty/absent => no task for this bot's class).
             auto classIt = locs.classTrainer.find(bot->getClass());
             if (classIt != locs.classTrainer.end())
                 list = &classIt->second;
@@ -4970,10 +4968,7 @@ void TravelMgr::PrepareDestinationCache()
 
         uint32 areaId = area->zone ? area->zone : area->ID;
 
-        // === CITY SERVICE NPCs (vendor / repair / class trainer / innkeeper) ===
-        // Independent of the role chain below: a single NPC frequently fills more
-        // than one role (e.g. vendor + repair), and we only keep spawns inside
-        // capital zones, which is where the RPG GoCity sequencer sends bots.
+        // One NPC can have more than one service, so this check is not part of the chain below.
         if (FindCapitalByZone(areaId))
         {
             if (FactionTemplateEntry const* svcFaction = sFactionTemplateStore.LookupEntry(creatureTemplate->faction))
@@ -5009,8 +5004,6 @@ void TravelMgr::PrepareDestinationCache()
                         Trainer::Trainer* trainer = sObjectMgr->GetTrainer(templateEntry);
                         if (trainer && trainer->GetTrainerType() == Trainer::Type::Class)
                         {
-                            // Bucket class trainers by the class they teach so the bot is
-                            // routed to its OWN class trainer, not a random one.
                             uint8 trainerClass = static_cast<uint8>(trainer->GetTrainerRequirement());
                             if (trainerClass)
                             {
