@@ -19,7 +19,7 @@ INSERT INTO `ai_playerbot_texts`
      `text_loc1`, `text_loc2`, `text_loc3`, `text_loc4`,
      `text_loc5`, `text_loc6`, `text_loc7`, `text_loc8`)
 VALUES (
-    1963,
+    1968,
     'rpg_no_city_error',
     'No city destination available.',
     0, 0,
